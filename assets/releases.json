@@ -1,5 +1,36 @@
 [
   {
+    "version": "3.5.0",
+    "title": "v3.5.0 (小窗无缝切换 + 多画面默认一格版)",
+    "date": "2026-12-11",
+    "github": "https://github.com/liwoniu0-sketch/purelive-build-engine/releases/tag/v3.5.0",
+    "author": {
+      "name": "liwoniu0-sketch",
+      "profile": "https://github.com/liwoniu0-sketch"
+    },
+    "changelog": "### 🚀 v3.5.0 更新内容：\n- 🪟【小窗无缝切换】：App 内悬浮小窗播放时按 Home 返回桌面，现可无缝转为系统画中画在桌面继续播放；关闭小窗后不会误触发\n- ▶️【修复退桌面自动暂停】：关闭系统音频焦点中断导致的误暂停，退到后台后直播继续播放；保留前台服务避免进程被冻结\n- 🎞️【多画面默认一格】：进入多画面默认只有一个全屏视口，之后由用户自行添加/删除，布局按数量自动调整\n- 📱 完美支持与原版 3.1.19 并存双开、互不干扰\n- 🔒 严格强制固化专属 Release 签名门禁 (SHA256: dd063e79f905509e3e6d24f2703ec30f361a795f3006ab7f6083d05c936dc979)",
+    "files": [
+      {
+        "name": "PureLive-3.5.0-android-arm64-v8a.apk",
+        "size": "138.0mb",
+        "downloads": 0,
+        "url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.5.0/PureLive-3.5.0-android-arm64-v8a.apk"
+      },
+      {
+        "name": "PureLive-3.5.0-android-armeabi-v7a.apk",
+        "size": "134.0mb",
+        "downloads": 0,
+        "url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.5.0/PureLive-3.5.0-android-armeabi-v7a.apk"
+      },
+      {
+        "name": "PureLive-3.5.0-android-x86_64.apk",
+        "size": "142.0mb",
+        "downloads": 0,
+        "url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.5.0/PureLive-3.5.0-android-x86_64.apk"
+      }
+    ]
+  },
+  {
     "version": "3.4.9",
     "title": "v3.4.9 (修复软件内更新显示旧版号 + 精简更新逻辑版)",
     "date": "2026-12-11",
