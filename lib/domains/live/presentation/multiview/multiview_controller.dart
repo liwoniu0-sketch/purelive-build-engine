@@ -326,7 +326,15 @@ class MultiviewController extends GetxController {
     final host = mc.KernelPoolPlayerHost(PlayerKernelService.instance.kernel);
     final controller = wall.MultiviewController(
       players: host,
-      config: wall.MultiviewConfig.defaults.copyWith(layout: _wallLayout(layout.value), maxCells: maxCellCount),
+      // 保流畅优先策略：多路硬解超出预算时让平台丢帧而不是把非焦点窗口黑屏，
+      // 画质按焦点分级（焦点最佳、其余自动降级），兼顾"不黑屏"与"焦点流畅"。
+      config: wall.MultiviewConfig.defaults.copyWith(
+        layout: _wallLayout(layout.value),
+        maxCells: maxCellCount,
+        budgetPolicy: wall.MultiviewBudgetPolicy.letPlatformDrop,
+        qualityPolicy: wall.MultiviewQualityPolicy.focusFirst,
+        degradeQualityWhenCrowded: true,
+      ),
     );
     _wall = controller;
     _wallSub = controller.onChanged.listen((_) => _syncFromWall());
