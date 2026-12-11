@@ -120,6 +120,11 @@ class PlayerKernelService {
         processInterruptions: false,
         // 暂停时保留前台服务，避免退桌面后服务被撤掉、进程被冻结无法续播。
         androidNotificationOngoing: true,
+        // 真机（小米 Android 13）发现：audio_service 构建通知控制按钮时对
+        // MediaControl 的 androidIcon 处理有兼容问题，会每 30ms 抛
+        // "must specify an icon resource id" 疯狂刷屏。直播不需要系统通知控制
+        // 按钮，关闭控件即可消除报错，通知本身仍在、前台服务照常保活。
+        showControls: false,
       ),
     );
   }
