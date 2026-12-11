@@ -1,5 +1,36 @@
 [
   {
+    "version": "3.4.9",
+    "title": "v3.4.9 (修复软件内更新显示旧版号 + 精简更新逻辑版)",
+    "date": "2026-12-11",
+    "github": "https://github.com/liwoniu0-sketch/purelive-build-engine/releases/tag/v3.4.9",
+    "author": {
+      "name": "liwoniu0-sketch",
+      "profile": "https://github.com/liwoniu0-sketch"
+    },
+    "changelog": "### 🚀 v3.4.9 更新内容：\n- 🔄【修复软件内更新显示旧版本号】：去掉永不失效的版本缓存，每次检查更新都真实请求最新版本，下载弹窗不再显示旧版号\n- ➖【精简更新逻辑】：版本检查收敛为单一权威源，去掉多镜像竞速与失败降级，避免 CDN 缓存导致的版本错配\n- 📱 完美支持与原版 3.1.19 并存双开、互不干扰\n- 🔒 严格强制固化专属 Release 签名门禁 (SHA256: dd063e79f905509e3e6d24f2703ec30f361a795f3006ab7f6083d05c936dc979)",
+    "files": [
+      {
+        "name": "PureLive-3.4.9-android-arm64-v8a.apk",
+        "size": "138.0mb",
+        "downloads": 0,
+        "url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.4.9/PureLive-3.4.9-android-arm64-v8a.apk"
+      },
+      {
+        "name": "PureLive-3.4.9-android-armeabi-v7a.apk",
+        "size": "134.0mb",
+        "downloads": 0,
+        "url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.4.9/PureLive-3.4.9-android-armeabi-v7a.apk"
+      },
+      {
+        "name": "PureLive-3.4.9-android-x86_64.apk",
+        "size": "142.0mb",
+        "downloads": 0,
+        "url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.4.9/PureLive-3.4.9-android-x86_64.apk"
+      }
+    ]
+  },
+  {
     "version": "3.4.8",
     "title": "v3.4.8 (返回自动小窗强化 + 多画面去预设模板版)",
     "date": "2026-12-11",
