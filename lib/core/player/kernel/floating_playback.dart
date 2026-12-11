@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/player/presentation/compact_source_orientation.dart';
 import 'package:pure_live/core/config/float_window_geometry.dart';
+import 'package:pure_live/core/player/core/background_playback_service.dart';
 import 'package:media_core_floating/media_core_floating.dart';
 import 'package:pure_live/domains/live/domain/live_player_facade.dart';
 
@@ -31,6 +32,9 @@ class FloatingPlayback {
     facade.clearFloatingDanmaku();
     await facade.close();
     await closeAppFloating();
+    // 悬浮窗真正关闭、播放已停止，复位系统画中画权限，避免之后在主页/设置
+    // 误触 Home 时残留权限把 App 拉进桌面小窗。
+    await BackgroundPlaybackService.setPipAutoEnter(false);
   }
 
   Future<void> _releasePendingOwners() async {

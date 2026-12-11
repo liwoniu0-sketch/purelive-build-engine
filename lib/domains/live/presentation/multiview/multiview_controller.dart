@@ -206,16 +206,20 @@ class MultiviewController extends GetxController {
     }
   }
 
+  // 默认只有 1 个视口：进入多画面先给一个全屏格子，之后由用户自行添加/删除。
+  // layout 保持 quad（非 focus）让 _buildGrid 走纯自动网格：1 格全屏、N 格自动排版。
+  static const int initialCellCount = 1;
+
   final Rx<MultiviewLayout> layout = MultiviewLayout.quad.obs;
 
   final RxInt focusedCellIndex = 0.obs;
 
   final RxList<MultiviewCellState> cells = RxList<MultiviewCellState>(
-    List.generate(MultiviewLayout.quad.capacity, MultiviewCellState.empty),
+    List.generate(initialCellCount, MultiviewCellState.empty),
   );
 
   final RxList<bool> playingFlags = RxList<bool>(
-    List.generate(MultiviewLayout.quad.capacity, (_) => false, growable: true),
+    List.generate(initialCellCount, (_) => false, growable: true),
   );
 
   void setVisibleFocusSmallCells(Iterable<int> indices) {}

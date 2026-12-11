@@ -80,8 +80,9 @@ class LiveRouteObserver extends RouteObserver<PageRoute<dynamic>> {
   }
 
   void _onLivePlayExit(Route<dynamic> route) {
-    // 关键门禁：退出直播间时，立即关闭切桌面进入系统小窗权限，防止在主页、分类、设置等页面误触发小窗！
-    unawaited(BackgroundPlaybackService.setPipAutoEnter(false));
+    // 系统画中画权限跟随"直播是否继续播放"，而不是"是否还在直播间路由"：
+    // 退出直播间后若转入 App 内悬浮窗，直播仍在播，此时按 Home 必须能切到桌面小窗，
+    // 所以这里不提前关闭权限，而是放到下面 canFloat=false（确定停播）的分支里关。
     final playerManager = GlobalPlayerService.instance.player;
     final controller = _findLivePlayController();
 
@@ -103,8 +104,12 @@ class LiveRouteObserver extends RouteObserver<PageRoute<dynamic>> {
         playerManager.isPlayingNow ||
         (state?.player.videoController != null ?? false);
     if (canFloat && _shouldShowFloating(preventFloating)) {
+      // 直播转入 App 内悬浮窗继续播：保留系统画中画权限，
+      // 这样用户在悬浮窗状态按 Home 能无缝切到桌面小窗继续观看。
       _showFloatingAfterExit(route: route, controller: controller, playerManager: playerManager);
     } else {
+      // 确定停播（不出小窗）才关闭系统画中画权限，防止在主页/设置误触发。
+      unawaited(BackgroundPlaybackService.setPipAutoEnter(false));
       state?.player.videoController?.clearListener();
       unawaited(playerManager.close());
     }
