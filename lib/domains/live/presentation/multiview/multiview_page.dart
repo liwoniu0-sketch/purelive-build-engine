@@ -382,29 +382,6 @@ class _MultiviewPageState extends State<MultiviewPage> {
     final width = MediaQuery.sizeOf(context).width;
     final compact = width < 680;
 
-    Widget buildLayoutSelector() {
-      return Obx(() {
-        final layout = controller.layout.value;
-
-        return SegmentedButton<MultiviewLayout>(
-          showSelectedIcon: false,
-          selected: {layout},
-          onSelectionChanged: (selection) {
-            controller.setLayout(selection.first);
-            // Reset the control bar after switching layouts.
-            // Only focus layout has the large-cell control bar.
-            _largeControlsVisible = false;
-          },
-          segments: const [
-            ButtonSegment(value: MultiviewLayout.single, icon: Icon(Remix.aspect_ratio_line), label: Text('1×1')),
-            ButtonSegment(value: MultiviewLayout.dual, icon: Icon(Remix.layout_column_line), label: Text('1×2')),
-            ButtonSegment(value: MultiviewLayout.quad, icon: Icon(Remix.layout_grid_line), label: Text('2×2')),
-            ButtonSegment(value: MultiviewLayout.focus, icon: Icon(Remix.focus_3_line), label: Text('1+3')),
-          ],
-        );
-      });
-    }
-
     Widget buildActions() {
       return Row(
         mainAxisSize: MainAxisSize.min,
@@ -503,26 +480,15 @@ class _MultiviewPageState extends State<MultiviewPage> {
     if (compact) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
-        child: Column(
-          children: [
-            Center(
-              child: FittedBox(fit: BoxFit.scaleDown, child: buildLayoutSelector()),
-            ),
-            const SizedBox(height: 2),
-            Align(alignment: Alignment.centerRight, child: buildActions()),
-          ],
-        ),
+        child: Align(alignment: Alignment.centerRight, child: buildActions()),
       );
     }
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Row(
-        children: [
-          Expanded(child: Center(child: buildLayoutSelector())),
-          const SizedBox(width: 8),
-          buildActions(),
-        ],
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [buildActions()],
       ),
     );
   }

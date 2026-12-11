@@ -82,23 +82,30 @@ class LiveRouteObserver extends RouteObserver<PageRoute<dynamic>> {
   void _onLivePlayExit(Route<dynamic> route) {
     // 关键门禁：退出直播间时，立即关闭切桌面进入系统小窗权限，防止在主页、分类、设置等页面误触发小窗！
     unawaited(BackgroundPlaybackService.setPipAutoEnter(false));
-    final controller = _findLivePlayController();
-    if (controller == null) return;
-
-    final state = controller.state.value;
-    final preventFloating = controller.takeSuppressAppFloatingOnNextPop();
-
-    controller.updateRoom(success: false);
-
     final playerManager = GlobalPlayerService.instance.player;
-    // 关键修复：只要房间处于开播状态、播放器正在播放或曾建立过视频会话，退出直播间时一律允许自动开启小窗播放。
-    // 移除 loadError == null 的硬拦截：直播流偶发断连会写入 loadError，但小窗自身带断流重连机制，
-    // 若在这里拦掉，用户遇到断连后返回就完全没有小窗（表现为"返回无法小窗"）。有会话就让小窗接管并由其自愈。
-    final canFloat = state.room.isLiving || playerManager.isPlayingNow || state.player.videoController != null;
+    final controller = _findLivePlayController();
+
+    // 房间 controller 由 Bind.lazyPut 提供，路由 pop 时可能已被 GetX 提前回收。
+    // 出应用内小窗真正依赖的是全局 playerManager（始终存在），绝不能因为拿不到
+    // controller 就直接 return——那正是"点返回没小窗、按 Home 系统小窗却正常"的根因。
+    final preventFloating = controller?.takeSuppressAppFloatingOnNextPop() ?? false;
+    if (controller != null) {
+      controller.updateRoom(success: false);
+    }
+    final state = controller?.state.value;
+
+    // 稳健判断：优先以"全局播放器是否还有会话句柄"为准。它比 isPlayingNow（依赖
+    // stream listener，回前台/重建后可能丢失）和 videoController（生命周期内可能被
+    // 摘除）可靠得多。只要还有播放会话/房间在播/有视频，退出就出小窗。
+    final hasPlaybackSession = playerManager.currentPlayer != null;
+    final canFloat = hasPlaybackSession ||
+        (state?.room.isLiving ?? false) ||
+        playerManager.isPlayingNow ||
+        (state?.player.videoController != null ?? false);
     if (canFloat && _shouldShowFloating(preventFloating)) {
       _showFloatingAfterExit(route: route, controller: controller, playerManager: playerManager);
     } else {
-      state.player.videoController?.clearListener();
+      state?.player.videoController?.clearListener();
       unawaited(playerManager.close());
     }
 
@@ -145,16 +152,22 @@ class LiveRouteObserver extends RouteObserver<PageRoute<dynamic>> {
 
   void _showFloatingAfterExit({
     required Route<dynamic> route,
-    required LivePlayController controller,
+    LivePlayController? controller,
     required LivePlayerFacade playerManager,
   }) {
     final routeExitCompleted = _waitForRouteExit(route);
-    controller.prepareAppFloating(routeUnmounted: routeExitCompleted);
-    // 立即通过下一帧调度展示应用内悬浮小窗，杜绝转场动画阻塞导致小窗漏出
+    if (controller != null) {
+      controller.prepareAppFloating(routeUnmounted: routeExitCompleted);
+    } else {
+      // 房间 controller 已被 GetX 回收时，仍必须准备全局播放器，
+      // 否则 floating 的 _prepared 保持 false，showAppFloating 会被静默跳过。
+      playerManager.prepareAppFloating();
+    }
+    // 立即通过下一帧调度展示应用内悬浮小窗，杜绝转场动画阻塞导致小窗漏出。
+    // 这里不再检查 Get.currentRoute：能走到本方法就已确认是从直播间退出，
+    // 而 pop 后的第一帧 currentRoute 可能仍是旧直播间，旧判断会把小窗误杀。
+    // 若用户紧接着打开了另一个播放页，下方 routeExitCompleted 的第二道会负责收口关闭。
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final current = Get.currentRoute;
-      if (current == RoutePath.kLivePlay || current == RoutePath.kMultiview) return;
-      if (current == RoutePath.kLocalVideoPlayer) return;
       playerManager.showAppFloating();
     });
     unawaited(
