@@ -227,9 +227,25 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin,
   }
 
   void onBackButtonPressed(bool didPop, _) {
-    if (!didPop) {
-      MoveToDesktop().moveToDesktop();
+    if (didPop) return;
+    // 渐进式小窗：直播间第一次返回已在路由 observer 中开启 app 内悬浮窗；
+    // 此处是"再次返回"——若 app 内悬浮小窗正在播放，先切到系统画中画（桌面小窗），
+    // 让直播继续悬在桌面上，而不是直接杀掉播放退回桌面。
+    // 任何异常或未处于悬浮态时都回落到原来的退桌面行为，绝不卡死返回键。
+    if (Platform.isAndroid) {
+      final player = GlobalPlayerService.instance.player;
+      if (player.isAppFloatingActive) {
+        unawaited(() async {
+          try {
+            await player.enablePip();
+          } catch (_) {
+            await MoveToDesktop().moveToDesktop();
+          }
+        }());
+        return;
+      }
     }
+    MoveToDesktop().moveToDesktop();
   }
 
   @override

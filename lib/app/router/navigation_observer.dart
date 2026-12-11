@@ -91,8 +91,10 @@ class LiveRouteObserver extends RouteObserver<PageRoute<dynamic>> {
     controller.updateRoom(success: false);
 
     final playerManager = GlobalPlayerService.instance.player;
-    // 关键修复：只要房间处于开播状态、播放器正在播放或有视频，退出直播间时一律允许自动开启小窗播放！
-    final canFloat = (state.room.isLiving || playerManager.isPlayingNow || state.player.videoController != null) && state.room.loadError == null;
+    // 关键修复：只要房间处于开播状态、播放器正在播放或曾建立过视频会话，退出直播间时一律允许自动开启小窗播放。
+    // 移除 loadError == null 的硬拦截：直播流偶发断连会写入 loadError，但小窗自身带断流重连机制，
+    // 若在这里拦掉，用户遇到断连后返回就完全没有小窗（表现为"返回无法小窗"）。有会话就让小窗接管并由其自愈。
+    final canFloat = state.room.isLiving || playerManager.isPlayingNow || state.player.videoController != null;
     if (canFloat && _shouldShowFloating(preventFloating)) {
       _showFloatingAfterExit(route: route, controller: controller, playerManager: playerManager);
     } else {
