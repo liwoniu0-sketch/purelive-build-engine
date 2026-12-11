@@ -1,23 +1,23 @@
 {
-  "version": "3.4.7",
-  "build_number": 4147,
-  "version_num": 304034147,
+  "version": "3.4.8",
+  "build_number": 4148,
+  "version_num": 304034148,
   "android_abis": [
     "arm64-v8a",
     "armeabi-v7a",
     "x86_64"
   ],
-  "version_desc": "### 🚀 v3.4.7 更新内容：\n- 🪟【小窗体验升级】：直播间返回主页即可开启应用内悬浮小窗；在悬浮小窗状态下再次返回，自动切换为系统桌面画中画，观看不中断\n- 🎬【返回出小窗更可靠】：移除加载错误对小窗的硬拦截，直播流偶发断连时返回也能出小窗，由小窗内断流重连机制自愈\n- 🎞️【多画面保流畅】：多路同时播放超出设备解码预算时，改为自动降低非焦点窗口画质而非直接黑屏，焦点窗口保持最佳画质，减少黑屏与卡顿\n- 📱 完美支持与原版 3.1.19 并存双开、互不干扰\n- 🔒 严格强制固化专属 Release 签名门禁 (SHA256: dd063e79f905509e3e6d24f2703ec30f361a795f3006ab7f6083d05c936dc979)",
+  "version_desc": "### 🚀 v3.4.8 更新内容：\n- 🪟【返回自动小窗强化】：观看中按返回退出直播间，稳定自动转为 App 内悬浮小窗（仿 B 站/斗鱼），返回后仍可继续操作 App；修复某些情况下返回不出小窗的问题\n- 🎞️【多画面去预设模板】：取消 1×1/1×2/2×2/1+3 预设布局，只保留「添加视口、按删除、调音量」按钮；布局完全按视口数量自动调整（2 个→2列、7 个→多行多列）\n- 📱 完美支持与原版 3.1.19 并存双开、互不干扰\n- 🔒 严格强制固化专属 Release 签名门禁 (SHA256: dd063e79f905509e3e6d24f2703ec30f361a795f3006ab7f6083d05c936dc979)",
   "prerelease": false,
-  "download_url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.4.7/PureLive-3.4.7-android-arm64-v8a.apk",
+  "download_url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.4.8/PureLive-3.4.8-android-arm64-v8a.apk",
   "platforms": {
     "android": {
-      "version": "3.4.7",
-      "build_number": 4147,
-      "version_num": 304034147,
-      "version_desc": "### 🚀 v3.4.7 更新内容：\n- 🪟【小窗体验升级】：直播间返回主页即可开启应用内悬浮小窗；在悬浮小窗状态下再次返回，自动切换为系统桌面画中画，观看不中断\n- 🎬【返回出小窗更可靠】：移除加载错误对小窗的硬拦截，直播流偶发断连时返回也能出小窗，由小窗内断流重连机制自愈\n- 🎞️【多画面保流畅】：多路同时播放超出设备解码预算时，改为自动降低非焦点窗口画质而非直接黑屏，焦点窗口保持最佳画质，减少黑屏与卡顿\n- 📱 完美支持与原版 3.1.19 并存双开、互不干扰\n- 🔒 严格强制固化专属 Release 签名门禁 (SHA256: dd063e79f905509e3e6d24f2703ec30f361a795f3006ab7f6083d05c936dc979)",
+      "version": "3.4.8",
+      "build_number": 4148,
+      "version_num": 304034148,
+      "version_desc": "### 🚀 v3.4.8 更新内容：\n- 🪟【返回自动小窗强化】：观看中按返回退出直播间，稳定自动转为 App 内悬浮小窗（仿 B 站/斗鱼），返回后仍可继续操作 App；修复某些情况下返回不出小窗的问题\n- 🎞️【多画面去预设模板】：取消 1×1/1×2/2×2/1+3 预设布局，只保留「添加视口、按删除、调音量」按钮；布局完全按视口数量自动调整（2 个→2列、7 个→多行多列）\n- 📱 完美支持与原版 3.1.19 并存双开、互不干扰\n- 🔒 严格强制固化专属 Release 签名门禁 (SHA256: dd063e79f905509e3e6d24f2703ec30f361a795f3006ab7f6083d05c936dc979)",
       "prerelease": false,
-      "download_url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.4.7/PureLive-3.4.7-android-arm64-v8a.apk",
+      "download_url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.4.8/PureLive-3.4.8-android-arm64-v8a.apk",
       "android_abis": [
         "arm64-v8a",
         "armeabi-v7a",
@@ -25,12 +25,12 @@
       ]
     },
     "windows": {
-      "version": "3.4.7",
-      "build_number": 4147,
-      "version_num": 304034147,
-      "version_desc": "### 🚀 v3.4.7 更新内容：\n- 🪟 小窗体验升级：返回出小窗更可靠\n- 🎞️ 多画面保流畅：非焦点窗口自动降画质减少黑屏卡顿",
+      "version": "3.4.8",
+      "build_number": 4148,
+      "version_num": 304034148,
+      "version_desc": "### 🚀 v3.4.8：返回自动小窗强化；多画面取消预设模板、按数量自动布局",
       "prerelease": false,
-      "download_url": "https://github.com/liwoniu0-sketch/purelive-build-engine/releases/tag/v3.4.7",
+      "download_url": "https://github.com/liwoniu0-sketch/purelive-build-engine/releases/tag/v3.4.8",
       "windows_msix_available": true
     }
   }
