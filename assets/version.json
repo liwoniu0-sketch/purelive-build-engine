@@ -1,23 +1,23 @@
 {
-  "version": "3.5.0",
-  "build_number": 4150,
-  "version_num": 305004150,
+  "version": "3.5.1",
+  "build_number": 4151,
+  "version_num": 305004151,
   "android_abis": [
     "arm64-v8a",
     "armeabi-v7a",
     "x86_64"
   ],
-  "version_desc": "### 🚀 v3.5.0 更新内容：\n- 🪟【小窗无缝切换】：App 内悬浮小窗播放时按 Home 返回桌面，现可无缝转为系统画中画在桌面继续播放；关闭小窗后不会误触发\n- ▶️【修复退桌面自动暂停】：关闭系统音频焦点中断导致的误暂停，退到后台后直播继续播放；保留前台服务避免进程被冻结\n- 🎞️【多画面默认一格】：进入多画面默认只有一个全屏视口，之后由用户自行添加/删除，布局按数量自动调整\n- 📱 完美支持与原版 3.1.19 并存双开、互不干扰\n- 🔒 严格强制固化专属 Release 签名门禁 (SHA256: dd063e79f905509e3e6d24f2703ec30f361a795f3006ab7f6083d05c936dc979)",
+  "version_desc": "### 🚀 v3.5.1 更新内容：\n- 🧹【修复媒体通知日志刷屏】：关闭系统通知播放控件，消除小米等 ROM 上 audio_service 每 30ms 抛错的问题，不影响播放与小窗\n- 📱 完美支持与原版 3.1.19 并存双开、互不干扰\n- 🔒 严格强制固化专属 Release 签名门禁 (SHA256: dd063e79f905509e3e6d24f2703ec30f361a795f3006ab7f6083d05c936dc979)",
   "prerelease": false,
-  "download_url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.5.0/PureLive-3.5.0-android-arm64-v8a.apk",
+  "download_url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.5.1/PureLive-3.5.1-android-arm64-v8a.apk",
   "platforms": {
     "android": {
-      "version": "3.5.0",
-      "build_number": 4150,
-      "version_num": 305004150,
-      "version_desc": "### 🚀 v3.5.0 更新内容：\n- 🪟【小窗无缝切换】：App 内悬浮小窗播放时按 Home 返回桌面，现可无缝转为系统画中画在桌面继续播放；关闭小窗后不会误触发\n- ▶️【修复退桌面自动暂停】：关闭系统音频焦点中断导致的误暂停，退到后台后直播继续播放；保留前台服务避免进程被冻结\n- 🎞️【多画面默认一格】：进入多画面默认只有一个全屏视口，之后由用户自行添加/删除，布局按数量自动调整\n- 📱 完美支持与原版 3.1.19 并存双开、互不干扰\n- 🔒 严格强制固化专属 Release 签名门禁 (SHA256: dd063e79f905509e3e6d24f2703ec30f361a795f3006ab7f6083d05c936dc979)",
+      "version": "3.5.1",
+      "build_number": 4151,
+      "version_num": 305004151,
+      "version_desc": "### 🚀 v3.5.1 更新内容：\n- 🧹【修复媒体通知日志刷屏】：关闭系统通知播放控件，消除小米等 ROM 上 audio_service 每 30ms 抛错的问题，不影响播放与小窗\n- 📱 完美支持与原版 3.1.19 并存双开、互不干扰\n- 🔒 严格强制固化专属 Release 签名门禁 (SHA256: dd063e79f905509e3e6d24f2703ec30f361a795f3006ab7f6083d05c936dc979)",
       "prerelease": false,
-      "download_url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.5.0/PureLive-3.5.0-android-arm64-v8a.apk",
+      "download_url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.5.1/PureLive-3.5.1-android-arm64-v8a.apk",
       "android_abis": [
         "arm64-v8a",
         "armeabi-v7a",
@@ -25,12 +25,12 @@
       ]
     },
     "windows": {
-      "version": "3.5.0",
-      "build_number": 4150,
-      "version_num": 305004150,
-      "version_desc": "### 🚀 v3.5.0：小窗无缝切换；修复退桌面暂停；多画面默认一格",
+      "version": "3.5.1",
+      "build_number": 4151,
+      "version_num": 305004151,
+      "version_desc": "### 🚀 v3.5.1：修复媒体通知日志刷屏",
       "prerelease": false,
-      "download_url": "https://github.com/liwoniu0-sketch/purelive-build-engine/releases/tag/v3.5.0",
+      "download_url": "https://github.com/liwoniu0-sketch/purelive-build-engine/releases/tag/v3.5.1",
       "windows_msix_available": true
     }
   }
