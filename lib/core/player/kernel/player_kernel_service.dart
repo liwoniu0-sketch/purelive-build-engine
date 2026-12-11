@@ -111,6 +111,16 @@ class PlayerKernelService {
     if (!const bool.fromEnvironment('dart.vm.product')) {
       mlog.MediaCoreLog.level = mlog.LogLevel.debug;
     }
-    await MediaSessionBootstrap.attachTo(instance.kernel, config: const MediaSessionConfig.video());
+    await MediaSessionBootstrap.attachTo(
+      instance.kernel,
+      config: const MediaSessionConfig.video(
+        // 退桌面/切系统画中画时，Android 会发音频焦点 pause 中断；媒体会话默认会
+        // 因此主动 pause 播放器并撤掉前台服务，导致直播"退桌面就停"。后台是否续播
+        // 统一由 BackgroundPlaybackPolicy 裁决，这里不再因焦点变化而暂停。
+        processInterruptions: false,
+        // 暂停时保留前台服务，避免退桌面后服务被撤掉、进程被冻结无法续播。
+        androidNotificationOngoing: true,
+      ),
+    );
   }
 }
