@@ -34,12 +34,14 @@ class VersionUtil {
 
   static final GitHubMirror mirror = GitHubMirror(owner: updateOwner, repo: updateRepository, branch: 'master');
 
+  // 精简：默认只用自建 API 单一权威源（每次发版都会同步更新），不再多镜像竞速——
+  // 竞速取"第一个成功"会放过 CDN 缓存的旧版本，是显示旧版本号的另一诱因。
+  // 仅当用户显式选择"使用 GitHub 官方源"时才改用 raw GitHub。
   static List<String> get _versionUrls => [
-        'https://gh.lz1861.ccwu.cc/api/version',
         if (SettingsService.to.app.useGitHubOriginForUpdates.v)
           mirror.rawUrl('assets/version.json')
         else
-          ...mirror.mirrors('assets/version.json'),
+          'https://gh.lz1861.ccwu.cc/api/version',
       ];
 
   final isHasNewVersion = false.obs;
@@ -59,8 +61,6 @@ class VersionUtil {
 
   var allReleased = [].obs;
 
-  static Map<String, dynamic>? _cachedVersionJson;
-
   static final RxBool historyLoading = false.obs;
   static final RxBool historyError = false.obs;
 
@@ -79,20 +79,10 @@ class VersionUtil {
   }
 
   Future<bool> checkUpdate() async {
-    if (_cachedVersionJson != null) {
-      Log.d('[version]: version=${_cachedVersionJson!['version']} build=${_cachedVersionJson!['build_number']}');
-      try {
-        _applyVersionData(_cachedVersionJson!);
-        await _loadLatestReleaseAssets();
-        isHasNewVersion.value = hasNewVersion();
-        return true;
-      } catch (_) {
-        _cachedVersionJson = null;
-        _resetAfterFailedCheck();
-        return false;
-      }
-    }
-
+    // 精简：每次检查都真实走网络。原先的进程级静态缓存 _cachedVersionJson 永不失效，
+    // 导致 App 未杀进程时（例如从关于页点进在线更新）一直复用首次拉取的旧版本数据，
+    // 即使线上已发布新版也显示旧版本号——这正是"下载仍显示 3.4.7"的根因。
+    // 下面 ?ts= 时间戳参数现在才真正起到防 CDN 缓存的作用。
     try {
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final urls = _versionUrls.map((e) => '$e?ts=$timestamp').toList();
@@ -108,7 +98,7 @@ class VersionUtil {
       ).timeout(const Duration(seconds: 10));
 
       if (data == null) {
-        _resetAfterFailedCheck();
+        // 失败就如实返回失败，绝不把"最新版本"伪装成当前安装版本。
         return false;
       }
 
@@ -122,14 +112,10 @@ class VersionUtil {
         }
       }
 
-      _cachedVersionJson = data;
-
       isHasNewVersion.value = hasNewVersion();
-
       return true;
     } catch (e, s) {
       Log.e('[version] 更新检查失败: $e', s);
-      _resetAfterFailedCheck();
       return false;
     }
   }
@@ -374,24 +360,5 @@ class VersionUtil {
       raw = 'https://github.com/$repoOwner/$repoName/releases/download/$tag/PureLive-$cleanVer-android-arm64-v8a.apk';
     }
     return GitHubMirror.speedUpUrl(raw);
-  }
-
-  void _resetAfterFailedCheck() {
-    latestVersion = version;
-
-    latestBuildNumber = buildNumber > 0 ? buildNumber : null;
-
-    latestVersionNum = 0;
-    latestUpdateLog = '';
-    prerelease = false;
-    downloadUrl = '';
-
-    latestAndroidAbis = AppConsts.supportAndroidAbis;
-
-    latestAssets = [];
-
-    latestWindowsMsixAvailable = false;
-
-    isHasNewVersion.value = false;
   }
 }
