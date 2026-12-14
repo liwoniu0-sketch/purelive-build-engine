@@ -243,7 +243,7 @@ class _MultiviewPageState extends State<MultiviewPage> {
               title: Text(i18n('multiview_close_cell')),
               onTap: () {
                 Navigator.of(sheetContext).pop();
-                controller.removeCell(state.index);
+                unawaited(controller.deleteCell(state.index));
               },
             ),
           ],
@@ -931,7 +931,10 @@ class _MultiviewPageState extends State<MultiviewPage> {
       onRetry: () => _retryCell(state),
       onDelete: () async {
         await controller.deleteCell(index);
-        if (mounted) setState(() {});
+        if (!mounted) return;
+        // 视口已前移补位，旧的 GlobalKey 缓存与 index 错配，清空强制重建。
+        _cellKeys.clear();
+        setState(() {});
       },
     );
   }

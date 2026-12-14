@@ -313,6 +313,15 @@ class MultiviewController extends GetxController {
 
   final Map<String, Future<LiveRoom>> _danmakuRoomLoads = {};
 
+  // 结构变更代次：删除/重排视口时 +1，任何在途的 assignRoom/_assignWallCell
+  // 在每个 await 后检查，代次变了就放弃，避免把旧房间写回已前移的槽位。
+  int _structureEpoch = 0;
+  // wall→app 同步抑制：重排期间由 deleteCell 独占维护 app 状态，
+  // 防止 wall 每次 clear/assign 的 emit 经 _syncFromWall 把半成品状态覆盖回去。
+  bool _suppressWallSync = false;
+  // 删除重排防重入。
+  bool _compacting = false;
+
   static const int _danmakuRoomCacheLimit = 16;
 
   int _danmakuSyncEpoch = 0;
@@ -543,6 +552,8 @@ class MultiviewController extends GetxController {
   // ---------------------------------------------------------------------------
 
   void _syncFromWall() {
+    // 删除重排期间由 deleteCell 独占维护 app 状态，忽略 wall 的构建中 emit。
+    if (_suppressWallSync) return;
     final controller = _wall;
     if (controller == null || _closed) return;
     final snapshot = controller.snapshot;
@@ -758,6 +769,7 @@ class MultiviewController extends GetxController {
   Future<void> assignRoom(int cellIndex, LiveRoom liveroom, {bool fromFrameRecovery = false}) async {
     if (_closed || isClosed) return;
     RangeError.checkValidIndex(cellIndex, cells, 'cellIndex');
+    final epoch = _structureEpoch;
     final targetRoom = liveroom.normalizedIdentityCopy();
     if (targetRoom.normalizedPlatformId.isEmpty || !Sites.isSupported(targetRoom.normalizedPlatformId)) {
       throw ArgumentError.value(liveroom.platform, 'room.platform', 'Unsupported live platform');
@@ -768,6 +780,7 @@ class MultiviewController extends GetxController {
 
     _cancelDiscovery(cellIndex);
     await _teardownSlot(cellIndex);
+    if (epoch != _structureEpoch || _closed || isClosed) return;
 
     _updateCell(
       cellIndex,
@@ -819,12 +832,18 @@ class MultiviewController extends GetxController {
       if (identical(_discoveryScopes[cellIndex], scope)) _discoveryScopes.remove(cellIndex);
       await scope.close();
     }
-    if (_closed || isClosed) return;
+    if (epoch != _structureEpoch || _closed || isClosed) return;
 
-    await _assignWallCell(cellIndex, targetRoom, source);
+    await _assignWallCell(cellIndex, targetRoom, source, epoch: epoch);
   }
 
-  Future<void> _assignWallCell(int cellIndex, LiveRoom targetRoom, MultiviewStreamSource source) async {
+  Future<void> _assignWallCell(
+    int cellIndex,
+    LiveRoom targetRoom,
+    MultiviewStreamSource source, {
+    int? epoch,
+  }) async {
+    if (epoch != null && epoch != _structureEpoch) return;
     _sourceContexts[cellIndex] = source;
     final detail = source.detail;
     if (detail != null) {
@@ -1042,16 +1061,107 @@ class MultiviewController extends GetxController {
 
   Future<void> deleteCell(int cellIndex) async {
     RangeError.checkValidIndex(cellIndex, cells, 'cellIndex');
-    // 关键修复：关闭视口时调用标准清空，该槽位优雅变回空白选台卡片，后续格子的底层硬件槽位保持不变，杜绝错位与画面失效！
-    removeCell(cellIndex);
+    if (_closed || isClosed) return;
+    // 至少保留 1 个视口；防重入。
+    if (cells.length <= 1) return;
+    if (_compacting) return;
+    _compacting = true;
 
-    // 如果是末尾多余的空白视口且超过基础容量，则安全从末尾缩容
-    if (cellIndex == cells.length - 1 && cells.length > layout.value.capacity) {
-      cells.removeLast();
-      if (playingFlags.isNotEmpty) playingFlags.removeLast();
+    final wallCtrl = _wall;
+    final oldLen = cells.length;
+    final newLen = oldLen - 1;
+
+    // 1) 快照：在改动任何状态之前，按"保留顺序"收集所有 index-keyed 状态。
+    final keptStates = <MultiviewCellState>[];
+    final keptSources = <MultiviewStreamSource?>[];
+    final keptVolumes = <double>[];
+    final keptPlaying = <bool>[];
+    for (var old = 0; old < oldLen; old++) {
+      if (old == cellIndex) continue;
+      keptStates.add(cells[old]);
+      keptSources.add(_sourceContexts[old]);
+      final room = cells[old].room;
+      keptVolumes.add(
+        _volumes[old] ?? (room == null ? 1.0 : _roomVolumeLoader(room).clamp(0.0, 1.0)),
+      );
+      keptPlaying.add(old < playingFlags.length ? playingFlags[old] : false);
+    }
+
+    // 2) 代次 +1：让在途的 assignRoom/_assignWallCell 自动放弃旧流程。
+    _structureEpoch++;
+    final myEpoch = _structureEpoch;
+
+    // 3) 取消所有 discovery（避免旧 scope 按旧 index 写回错位），断开弹幕会话。
+    for (final scope in List<LiveQualityDiscoveryScope>.from(_discoveryScopes.values)) {
+      _retireDiscovery(scope);
+    }
+    _discoveryScopes.clear();
+    for (final session in _cellDanmakuSessions.values) {
+      unawaited(session.disconnect());
+    }
+    _cellDanmakuSessions.clear();
+    _cellBarrageControllers.clear();
+
+    // 4) 计算前移后的焦点索引。
+    int shifted(int i) => i > cellIndex ? i - 1 : (i == cellIndex ? -1 : i);
+    final shiftedFocus = shifted(focusedCellIndex.value);
+    final shiftedAudio = shifted(_audioFocusIndex.value);
+
+    _suppressWallSync = true;
+    try {
+      // 5) app 层：一次性重建所有 index-keyed 状态 + cells/playingFlags。
+      _sourceContexts.clear();
+      _volumes.clear();
+      for (var i = 0; i < newLen; i++) {
+        final src = keptSources[i];
+        if (src != null) _sourceContexts[i] = src;
+        _volumes[i] = keptVolumes[i];
+      }
+      cells
+        ..clear()
+        ..addAll([for (var i = 0; i < newLen; i++) keptStates[i].copyWith(index: i)]);
+      playingFlags
+        ..clear()
+        ..addAll(keptPlaying);
+      focusedCellIndex.value = shiftedFocus < 0 ? 0 : shiftedFocus.clamp(0, newLen - 1);
+      _audioFocusIndex.value = shiftedAudio < 0 ? 0 : shiftedAudio.clamp(0, newLen - 1);
+
+      // 6) wall 层：只重排删除点及之后的槽位（0..cellIndex-1 不动），严格串行 clear→assign。
+      if (wallCtrl != null && epochStillValid(myEpoch)) {
+        final wallLen = wallCtrl.cells.length;
+        // 清空删除点及之后的所有槽位（含末尾）。
+        for (var i = cellIndex; i < wallLen; i++) {
+          await wallCtrl.clear(i);
+        }
+        if (!epochStillValid(myEpoch)) return;
+        // 用缓存 source 按新顺序重新绑定（不重新解析流）。
+        for (var i = cellIndex; i < newLen && i < wallLen; i++) {
+          final src = _sourceContexts[i];
+          final room = cells[i].room;
+          if (src == null || room == null) continue;
+          await wallCtrl.assign(i, _wallSource(i, src));
+        }
+        if (!epochStillValid(myEpoch)) return;
+        // 恢复音频焦点 + 音量（clear 可能改动内部 _audioIndex）。
+        try {
+          await wallCtrl.setAudioFocus(_audioFocusIndex.value);
+        } catch (_) {}
+        await reapplyAllVolumes();
+      }
+    } finally {
+      _suppressWallSync = false;
+      _compacting = false;
+    }
+
+    // 7) 恢复同步并校准一次，重建弹幕会话。
+    if (epochStillValid(myEpoch)) {
+      _syncFromWall();
+      unawaited(_syncDanmakuSession());
       cells.refresh();
     }
   }
+
+  bool epochStillValid(int epoch) => epoch == _structureEpoch && !_closed && !isClosed;
 
   Future<void> toggleMuteAll() {
     allMuted.toggle();
