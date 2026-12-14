@@ -1,23 +1,23 @@
 {
-  "version": "3.5.2",
-  "build_number": 4152,
-  "version_num": 305004152,
+  "version": "3.5.3",
+  "build_number": 4153,
+  "version_num": 305004153,
   "android_abis": [
     "arm64-v8a",
     "armeabi-v7a",
     "x86_64"
   ],
-  "version_desc": "### 🚀 v3.5.2 更新内容：\n- 🗑️【多画面删除视口修复】：点击删除后该视口真正消失，后面的视口自动前移补位并重新排版，不再只变成空白卡場地\n- 📱 完美支持与原版 3.1.19 并存双开、互不干扰\n- 🔒 严格强制固化专属 Release 签名门禁 (SHA256: dd063e79f905509e3e6d24f2703ec30f361a795f3006ab7f6083d05c936dc979)",
+  "version_desc": "### 🚀 v3.5.3 更新内容：\n- 🗑️【多画面末位视口黑屏修复】：修复删除视口后顺延到最后一个位置的视口一定黑屏的问题，清除失效的旧画面控制器并对无源槽位显式清空\n- 📱 完美支持与原版 3.1.19 并存双开、互不干扰\n- 🔒 严格强制固化专属 Release 签名门禁 (SHA256: dd063e79f905509e3e6d24f2703ec30f361a795f3006ab7f6083d05c936dc979)",
   "prerelease": false,
-  "download_url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.5.2/PureLive-3.5.2-android-arm64-v8a.apk",
+  "download_url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.5.3/PureLive-3.5.3-android-arm64-v8a.apk",
   "platforms": {
     "android": {
-      "version": "3.5.2",
-      "build_number": 4152,
-      "version_num": 305004152,
-      "version_desc": "### 🚀 v3.5.2 更新内容：\n- 🗑️【多画面删除视口修复】：点击删除后该视口真正消失，后面的视口自动前移补位并重新排版，不再只变成空白卡場地\n- 📱 完美支持与原版 3.1.19 并存双开、互不干扰\n- 🔒 严格强制固化专属 Release 签名门禁 (SHA256: dd063e79f905509e3e6d24f2703ec30f361a795f3006ab7f6083d05c936dc979)",
+      "version": "3.5.3",
+      "build_number": 4153,
+      "version_num": 305004153,
+      "version_desc": "### 🚀 v3.5.3 更新内容：\n- 🗑️【多画面末位视口黑屏修复】：修复删除视口后顺延到最后一个位置的视口一定黑屏的问题，清除失效的旧画面控制器并对无源槽位显式清空\n- 📱 完美支持与原版 3.1.19 并存双开、互不干扰\n- 🔒 严格强制固化专属 Release 签名门禁 (SHA256: dd063e79f905509e3e6d24f2703ec30f361a795f3006ab7f6083d05c936dc979)",
       "prerelease": false,
-      "download_url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.5.2/PureLive-3.5.2-android-arm64-v8a.apk",
+      "download_url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.5.3/PureLive-3.5.3-android-arm64-v8a.apk",
       "android_abis": [
         "arm64-v8a",
         "armeabi-v7a",
@@ -25,12 +25,12 @@
       ]
     },
     "windows": {
-      "version": "3.5.2",
-      "build_number": 4152,
-      "version_num": 305004152,
-      "version_desc": "### 🚀 v3.5.2：多画面删除视口修复，后面视口自动前移补位",
+      "version": "3.5.3",
+      "build_number": 4153,
+      "version_num": 305004153,
+      "version_desc": "### 🚀 v3.5.3：多画面删除后末位视口黑屏修复",
       "prerelease": false,
-      "download_url": "https://github.com/liwoniu0-sketch/purelive-build-engine/releases/tag/v3.5.2",
+      "download_url": "https://github.com/liwoniu0-sketch/purelive-build-engine/releases/tag/v3.5.3",
       "windows_msix_available": true
     }
   }
