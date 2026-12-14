@@ -1119,7 +1119,9 @@ class MultiviewController extends GetxController {
       }
       cells
         ..clear()
-        ..addAll([for (var i = 0; i < newLen; i++) keptStates[i].copyWith(index: i)]);
+        // 清除旧 videoController：前移后原播放器句柄已被 clear 释放，
+        // copyWith 默认保留旧 controller 会导致"status 变 playing 但画面是失效播放器"的黑屏。
+        ..addAll([for (var i = 0; i < newLen; i++) keptStates[i].copyWith(index: i, clearVideoController: true)]);
       playingFlags
         ..clear()
         ..addAll(keptPlaying);
@@ -1138,7 +1140,12 @@ class MultiviewController extends GetxController {
         for (var i = cellIndex; i < newLen && i < wallLen; i++) {
           final src = _sourceContexts[i];
           final room = cells[i].room;
-          if (src == null || room == null) continue;
+          if (src == null || room == null) {
+            // 无源槽也要显式 clear，杜绝"已 clear 但没重绑"的半空槽，
+            // 否则 _syncFromWall 读到 empty 状态会让该视口黑屏。
+            await wallCtrl.clear(i);
+            continue;
+          }
           await wallCtrl.assign(i, _wallSource(i, src));
         }
         if (!epochStillValid(myEpoch)) return;
