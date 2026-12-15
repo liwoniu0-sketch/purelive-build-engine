@@ -1,5 +1,36 @@
 [
   {
+    "version": "3.5.4",
+    "title": "v3.5.4 (抖音搜索与网页添加修复版)",
+    "date": "2026-12-15",
+    "github": "https://github.com/liwoniu0-sketch/purelive-build-engine/releases/tag/v3.5.4",
+    "author": {
+      "name": "liwoniu0-sketch",
+      "profile": "https://github.com/liwoniu0-sketch"
+    },
+    "changelog": "### 🚀 v3.5.4 更新内容：\n- 🔍【抖音搜索修复】：搜索请求补上 a_bogus/msToken 签名，解决抖音模块搜不到任何内容的问题\n- 🔗【网页搜索添加修复】：扩展抖音直播间链接识别，支持 www.douyin.com、/live/、webcast.amemv.com 等多种常见格式，解决网页搜索添加不了的问题\n- 📱 完美支持与原版 3.1.19 并存双开、互不干扰\n- 🔒 严格强制固化专属 Release 签名门禁 (SHA256: dd063e79f905509e3e6d24f2703ec30f361a795f3006ab7f6083d05c936dc979)",
+    "files": [
+      {
+        "name": "PureLive-3.5.4-android-arm64-v8a.apk",
+        "size": "138.0mb",
+        "downloads": 0,
+        "url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.5.4/PureLive-3.5.4-android-arm64-v8a.apk"
+      },
+      {
+        "name": "PureLive-3.5.4-android-armeabi-v7a.apk",
+        "size": "134.0mb",
+        "downloads": 0,
+        "url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.5.4/PureLive-3.5.4-android-armeabi-v7a.apk"
+      },
+      {
+        "name": "PureLive-3.5.4-android-x86_64.apk",
+        "size": "142.0mb",
+        "downloads": 0,
+        "url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.5.4/PureLive-3.5.4-android-x86_64.apk"
+      }
+    ]
+  },
+  {
     "version": "3.5.3",
     "title": "v3.5.3 (多画面末位视口黑屏修复版)",
     "date": "2026-12-14",
