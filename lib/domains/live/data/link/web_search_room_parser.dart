@@ -137,8 +137,25 @@ class WebSearchRoomParser {
     if (_matchesHost(host, 'huya.com')) {
       return _firstSegment(segments, Sites.huyaSite, RegExp(r'^[a-zA-Z0-9_-]+$'));
     }
-    if (host == 'live.douyin.com') {
-      return _firstSegment(segments, Sites.douyinSite, RegExp(r'^\d+$'));
+    // 抖音直播间 URL 形态较多，覆盖主流几种；严格排除 /user/(主页)、
+    // /video/(录播)、/search/(搜索页) 等非直播间路径。
+    if (host == 'live.douyin.com' || host == 'www.douyin.com') {
+      final roomIdPattern = RegExp(r'^\d{1,20}$');
+      if (segments.isEmpty) return null;
+      // /live/{数字} 形态
+      if (segments.first.toLowerCase() == 'live') {
+        if (segments.length >= 2) return _target(Sites.douyinSite, segments[1], roomIdPattern);
+        return null;
+      }
+      // 保留段（user/video/search 等）不是直播间
+      if (_reservedSegments.contains(segments.first.toLowerCase())) return null;
+      // 单段纯数字 /{数字} 形态
+      return _target(Sites.douyinSite, segments.first, roomIdPattern);
+    }
+    if (host == 'webcast.amemv.com') {
+      final reflow = RegExp(r'(?:^|/)reflow/(\d{1,20})(?:/|$)').firstMatch(uri.path)?.group(1);
+      if (reflow != null) return _target(Sites.douyinSite, reflow, RegExp(r'^\d+$'));
+      return null;
     }
     if (_matchesHost(host, 'douyu.com')) {
       return _firstSegment(segments, Sites.douyuSite, RegExp(r'^\d+$'));

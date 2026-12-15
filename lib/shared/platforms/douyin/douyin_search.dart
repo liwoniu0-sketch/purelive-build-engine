@@ -6,6 +6,7 @@ import 'package:pure_live/core/network/http_client.dart';
 import 'package:pure_live/shared/platforms/douyin/douyin_audience.dart';
 import 'package:pure_live/core/config/cookie_settings_controller.dart';
 import 'package:pure_live/core/consts/platform_ids.dart';
+import 'douyin_utils.dart';
 
 class DouyinSearch {
   static const String host = 'https://live.douyin.com';
@@ -339,13 +340,12 @@ class DouyinSearch {
       'os_version': '10',
     };
 
-    final result = await HttpClient.instance.getJson(
-      'https://www.douyin.com/aweme/v1/web/live/search/',
-      queryParameters: params,
-      header: headers,
-    );
+    // 关键修复：抖音搜索接口同样要求 a_bogus/msToken 签名，裸请求会被静默拒绝。
+    // 复用与房间详情相同的签名工具生成完整签名 URL。
+    final signedUrl = DouyinUtils.buildRequestUrl('https://www.douyin.com/aweme/v1/web/live/search/', params);
+    final result = await HttpClient.instance.getJson(signedUrl, header: headers);
 
-    if (result['status_code'] != 0) return [];
+    if (result is! Map || result['status_code'] != 0) return [];
     return _extractSearchVideos(result['data']);
   }
 
@@ -366,25 +366,23 @@ class DouyinSearch {
       'os_version': '10',
     };
 
-    final result = await HttpClient.instance.getJson(
-      'https://www.douyin.com/aweme/v1/web/general/search/stream/',
-      queryParameters: params,
-      header: headers,
-    );
+    final signedUrl = DouyinUtils.buildRequestUrl('https://www.douyin.com/aweme/v1/web/general/search/stream/', params);
+    final result = await HttpClient.instance.getJson(signedUrl, header: headers);
 
-    if (result['status_code'] != 0) return [];
+    if (result is! Map || result['status_code'] != 0) return [];
     return _extractSearchVideos(result['data']);
   }
 
   static Future<List<LiveRoom>> _searchByPartition(String keyword, int page, int pageSize) async {
     final headers = await _getHeaders(keyword);
 
-    final result = await HttpClient.instance.getJson(
+    final signedUrl = DouyinUtils.buildRequestUrl(
       'https://live.douyin.com/webcast/web/partition/search/',
-      queryParameters: {'keyword': keyword, 'aid': '6383'},
-      header: headers,
+      {'keyword': keyword, 'aid': '6383'},
     );
+    final result = await HttpClient.instance.getJson(signedUrl, header: headers);
 
+    if (result is! Map) return <LiveRoom>[];
     final data = _asMap(result['data']);
 
     final partitions = data?['SearchResult'];
