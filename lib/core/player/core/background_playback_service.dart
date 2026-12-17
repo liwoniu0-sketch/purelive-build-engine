@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -22,6 +23,10 @@ class BackgroundPlaybackService {
       if (call.method == 'onPipModeChanged') {
         final inPip = (call.arguments is Map) ? (call.arguments['inPip'] as bool? ?? false) : false;
         GlobalPlayerService.instance.player.isInPip.value = inPip;
+      } else if (call.method == 'onPipCloseRequested') {
+        // 系统画中画关闭按钮被点：与 App 内悬浮窗关闭走同一套语义，
+        // 真正关掉直播间并停止后台播放，不再需要进 App 手动关。
+        unawaited(_closeLiveFromPip());
       }
     });
   }
@@ -39,6 +44,17 @@ class BackgroundPlaybackService {
     try {
       await _channel.invokeMethod<void>('setPipAutoEnter', {'enabled': enabled});
     } catch (_) {}
+  }
+
+  /// 系统画中画关闭按钮被点时调用：真正关掉直播间并停止后台播放，
+  /// 与 App 内悬浮窗关闭（stopFloatingPlayback）走同一套 facade.close() 语义。
+  static Future<void> _closeLiveFromPip() async {
+    try {
+      final player = GlobalPlayerService.instance.player;
+      await player.close();
+    } catch (_) {}
+    // 复位系统画中画权限，避免下次在主页误触发。
+    await setPipAutoEnter(false);
   }
 
   static Future<void> _applyKeepAlive(bool enabled) async {

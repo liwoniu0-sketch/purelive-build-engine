@@ -1,8 +1,14 @@
 package com.liwo.purelive
 
+import android.app.PendingIntent
 import android.app.PictureInPictureParams
+import android.app.RemoteAction
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
+import android.graphics.drawable.Icon
 import android.hardware.display.DisplayManager
 import android.media.AudioManager
 import android.net.wifi.WifiManager
@@ -31,6 +37,8 @@ class MainActivity : AudioServiceActivity() {
         private const val DISPLAY_MODE_CHANNEL = "pure_live/display_mode"
         private const val BACKGROUND_PLAYBACK_CHANNEL = "pure_live/background_playback"
         private const val PREDICTIVE_BACK_CHANNEL = "pure_live/predictive_back"
+        // 系统画中画关闭按钮的广播动作：点关闭时发此广播通知 App 关直播间
+        private const val PIP_CLOSE_ACTION = "com.liwo.purelive.PIP_CLOSE"
         private var playbackWakeLock: PowerManager.WakeLock? = null
         private var playbackWifiLock: WifiManager.WifiLock? = null
         private var activeActivity: WeakReference<MainActivity>? = null
@@ -58,6 +66,7 @@ class MainActivity : AudioServiceActivity() {
     private var predictiveBackEnabled = false
     private var predictiveBackRegistered = false
     private var displayListenerRegistered = false
+    private var pipCloseReceiver: BroadcastReceiver? = null
     private var lastPublishedDisplayModeInfo: Map<String, Any>? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val displayModeRefresh = Runnable {
@@ -227,11 +236,7 @@ class MainActivity : AudioServiceActivity() {
                         isLivePlaybackActive = enabled
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                             try {
-                                val params = PictureInPictureParams.Builder()
-                                    .setAutoEnterEnabled(enabled)
-                                    .setAspectRatio(Rational(16, 9))
-                                    .build()
-                                setPictureInPictureParams(params)
+                                setPictureInPictureParams(buildPipParams(enabled))
                             } catch (_: Exception) {}
                         }
                         result.success(null)
@@ -240,6 +245,19 @@ class MainActivity : AudioServiceActivity() {
                     else -> result.notImplemented()
                 }
             }
+        }
+
+        // 注册系统画中画关闭按钮广播：点关闭时通知 Dart 关掉直播间并停止播放。
+        if (pipCloseReceiver == null && Build.VERSION.SDK_INT >= 33) {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    if (intent.action == PIP_CLOSE_ACTION) {
+                        backgroundPlaybackChannel?.invokeMethod("onPipCloseRequested", null)
+                    }
+                }
+            }
+            registerReceiver(receiver, IntentFilter(PIP_CLOSE_ACTION), Context.RECEIVER_NOT_EXPORTED)
+            pipCloseReceiver = receiver
         }
 
         predictiveBackChannel = MethodChannel(
@@ -418,11 +436,7 @@ class MainActivity : AudioServiceActivity() {
         // Android 12+ (API 31+): 只有在播放直播时才开启手势上滑回桌面自动进画中画
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             try {
-                val params = PictureInPictureParams.Builder()
-                    .setAutoEnterEnabled(isLivePlaybackActive)
-                    .setAspectRatio(Rational(16, 9))
-                    .build()
-                setPictureInPictureParams(params)
+                setPictureInPictureParams(buildPipParams(isLivePlaybackActive))
             } catch (_: Exception) {}
         }
 
@@ -442,10 +456,7 @@ class MainActivity : AudioServiceActivity() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             try {
-                val params = PictureInPictureParams.Builder()
-                    .setAspectRatio(Rational(16, 9))
-                    .build()
-                enterPictureInPictureMode(params)
+                enterPictureInPictureMode(buildPipParams(isLivePlaybackActive))
             } catch (_: Exception) {
                 try {
                     enterPictureInPictureMode()
@@ -458,6 +469,31 @@ class MainActivity : AudioServiceActivity() {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         // 实时通知 Flutter 侧画中画状态变化，隐藏顶部标题栏与多余设置控件！
         backgroundPlaybackChannel?.invokeMethod("onPipModeChanged", mapOf("inPip" to isInPictureInPictureMode))
+    }
+
+    // 统一构造画中画参数：API 33+ 给关闭按钮挂上广播，点关闭即通知 Dart 关直播间；
+    // 低版本没有 setCloseAction，保持原样（关闭只退出 PiP，靠通知栏关闭播放）。
+    private fun buildPipParams(autoEnter: Boolean): PictureInPictureParams {
+        val builder = PictureInPictureParams.Builder()
+            .setAspectRatio(Rational(16, 9))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setAutoEnterEnabled(autoEnter)
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            try {
+                val closeIntent = PendingIntent.getBroadcast(
+                    this,
+                    1001,
+                    Intent(PIP_CLOSE_ACTION).setPackage(packageName),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                val closeIcon = Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel)
+                builder.setCloseAction(
+                    RemoteAction(closeIcon, "关闭直播间", "关闭直播间并停止播放", closeIntent),
+                )
+            } catch (_: Exception) {}
+        }
+        return builder.build()
     }
 
     override fun onStop() {
@@ -478,11 +514,20 @@ class MainActivity : AudioServiceActivity() {
         mainHandler.removeCallbacks(displayModeRefresh)
         displayModeChannel = null
 
+        // 注销画中画关闭广播接收器
+        pipCloseReceiver?.let {
+            try {
+                unregisterReceiver(it)
+            } catch (_: Exception) {}
+            pipCloseReceiver = null
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             unregisterPredictiveBack()
         }
 
         predictiveBackChannel = null
+        backgroundPlaybackChannel = null
 
         super.onDestroy()
     }
