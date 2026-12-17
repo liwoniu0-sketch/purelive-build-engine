@@ -1,5 +1,36 @@
 [
   {
+    "version": "3.5.5",
+    "title": "v3.5.5 (桌面小窗关闭即停播修复版)",
+    "date": "2026-12-17",
+    "github": "https://github.com/liwoniu0-sketch/purelive-build-engine/releases/tag/v3.5.5",
+    "author": {
+      "name": "liwoniu0-sketch",
+      "profile": "https://github.com/liwoniu0-sketch"
+    },
+    "changelog": "### 🚀 v3.5.5 更新内容：\n- ►️【桌面小窗关闭体验修复】：点桌面画中画的关闭按钮现在会直接关掉直播间并停止后台播放，不再需要进入 App 手动关掉\n- 📱 完美支持与原版 3.1.19 并存双开、互不干扰\n- 🔒 严格强制固化专属 Release 签名门禁 (SHA256: dd063e79f905509e3e6d24f2703ec30f361a795f3006ab7f6083d05c936dc979)",
+    "files": [
+      {
+        "name": "PureLive-3.5.5-android-arm64-v8a.apk",
+        "size": "138.0mb",
+        "downloads": 0,
+        "url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.5.5/PureLive-3.5.5-android-arm64-v8a.apk"
+      },
+      {
+        "name": "PureLive-3.5.5-android-armeabi-v7a.apk",
+        "size": "134.0mb",
+        "downloads": 0,
+        "url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.5.5/PureLive-3.5.5-android-armeabi-v7a.apk"
+      },
+      {
+        "name": "PureLive-3.5.5-android-x86_64.apk",
+        "size": "142.0mb",
+        "downloads": 0,
+        "url": "https://gh.lz1861.ccwu.cc/https://github.com/liwoniu0-sketch/purelive-build-engine/releases/download/v3.5.5/PureLive-3.5.5-android-x86_64.apk"
+      }
+    ]
+  },
+  {
     "version": "3.5.4",
     "title": "v3.5.4 (抖音搜索与网页添加修复版)",
     "date": "2026-12-15",
