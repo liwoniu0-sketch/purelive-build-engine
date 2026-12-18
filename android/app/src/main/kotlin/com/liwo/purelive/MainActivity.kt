@@ -69,6 +69,18 @@ class MainActivity : AudioServiceActivity() {
     private var pipCloseReceiver: BroadcastReceiver? = null
     private var lastPublishedDisplayModeInfo: Map<String, Any>? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    // 桌面小窗(系统画中画)退出判定：区分"展开回App继续看"与"关闭小窗"。
+    private var inPictureInPicture = false
+    private var pipExitPending = false
+    private var pipResumedAfterExit = false
+    private val pipExitResolve = Runnable {
+        if (pipExitPending && !inPictureInPicture && !pipResumedAfterExit) {
+            // 关闭桌面小窗(上滑划掉/拖走)：与点✕同一语义，关直播间并停播。
+            backgroundPlaybackChannel?.invokeMethod("onPipCloseRequested", null)
+        }
+        pipExitPending = false
+    }
     private val displayModeRefresh = Runnable {
         val info = applyPreferredDisplayMode(highRefreshRateEnabled)
         if (info != lastPublishedDisplayModeInfo) {
@@ -426,6 +438,9 @@ class MainActivity : AudioServiceActivity() {
     override fun onResume() {
         super.onResume()
 
+        // PiP 退出后 App 回到前台 = 用户点小窗展开继续看，不是关闭。
+        if (pipExitPending) pipResumedAfterExit = true
+
         // Keep physical volume controls attached to media whenever this
         // window is foreground, including before a player acquires focus and
         // after returning from a dialog, browser, PiP, or another activity.
@@ -467,8 +482,23 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        val wasInPip = inPictureInPicture
+        inPictureInPicture = isInPictureInPictureMode
         // 实时通知 Flutter 侧画中画状态变化，隐藏顶部标题栏与多余设置控件！
         backgroundPlaybackChannel?.invokeMethod("onPipModeChanged", mapOf("inPip" to isInPictureInPictureMode))
+        if (isInPictureInPictureMode) {
+            pipExitPending = false
+            pipResumedAfterExit = false
+            mainHandler.removeCallbacks(pipExitResolve)
+            return
+        }
+        if (wasInPip) {
+            // 退出画中画：展开回 App 会触发 onResume，关闭小窗不会。延迟据此判定。
+            pipExitPending = true
+            pipResumedAfterExit = false
+            mainHandler.removeCallbacks(pipExitResolve)
+            mainHandler.postDelayed(pipExitResolve, 700)
+        }
     }
 
     // 统一构造画中画参数：API 33+ 给关闭按钮挂上广播，点关闭即通知 Dart 关直播间；
@@ -512,6 +542,7 @@ class MainActivity : AudioServiceActivity() {
         }
 
         mainHandler.removeCallbacks(displayModeRefresh)
+        mainHandler.removeCallbacks(pipExitResolve)
         displayModeChannel = null
 
         // 注销画中画关闭广播接收器
@@ -527,7 +558,8 @@ class MainActivity : AudioServiceActivity() {
         }
 
         predictiveBackChannel = null
-        backgroundPlaybackChannel = null
+        // 不在此处置空 backgroundPlaybackChannel：划掉桌面小窗后，延迟停播判定
+        // 仍需通过该通道通知 Dart 关直播间。通道引用随 Activity 回收自然释放。
 
         super.onDestroy()
     }
