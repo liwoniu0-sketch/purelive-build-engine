@@ -16,6 +16,7 @@ import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/domains/iptv/data/local/db_service.dart';
 import 'package:pure_live/domains/live/domain/live_player_facade.dart';
 import 'package:pure_live/core/player/core/portrait_stream_support.dart';
+import 'package:pure_live/core/player/models/video_zoom_state.dart';
 import 'package:pure_live/domains/live/domain/global_player_service.dart';
 import 'package:pure_live/core/player/presentation/fullscreen_window.dart';
 import 'package:pure_live/domains/iptv/data/iptv_settings_controller.dart';
@@ -334,7 +335,7 @@ Future<void> exitFullscreenWithOrientationRestore({
   await releaseOrientation();
 }
 
-class VideoController with ChangeNotifier implements DanmakuSettingsSource, PlayerUiController {
+class VideoController with ChangeNotifier implements DanmakuSettingsSource, PlayerUiController, PlayerZoomHost {
   // Two seconds was shorter than the orientation animation plus an
   // accessibility scan on phones, so controls could disappear before a user
   // reached Fullscreen or the local composer. Four seconds matches common
@@ -384,6 +385,38 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
   final isVertical = false.obs;
   final showController = true.obs;
   final showLocked = false.obs;
+
+  /// Picture zoom/pan while the player is presented fullscreen. Reset whenever
+  /// the presentation changes so a zoom never leaks into PiP, a floating
+  /// window or the next fullscreen session.
+  final Rx<VideoZoomState> videoZoom = VideoZoomState.identity.obs;
+  bool get isFullscreenPresentation =>
+      GlobalPlayerService.instance.player.isSystemFullscreen.value ||
+      GlobalPlayerService.instance.player.isWindowFullscreen.value;
+
+  @override
+  bool get zoomGesturesEnabled {
+    if (!isFullscreenPresentation || showLocked.value) return false;
+    if (_livePlayController.state.value.ui.screenMode == VideoMode.portraitFullscreen) return false;
+    final service = GlobalPlayerService.instance;
+    if (service.initialized && service.player.isCompactModeActive) return false;
+    return true;
+  }
+
+  @override
+  VideoZoomState get zoomState => videoZoom.value;
+
+  @override
+  void setZoomState(VideoZoomState state) {
+    if (videoZoom.value == state) return;
+    videoZoom.value = state;
+  }
+
+  void resetVideoZoom() {
+    if (!videoZoom.value.isZoomed) return;
+    videoZoom.value = VideoZoomState.identity;
+  }
+
   final isMenuOpen = false.obs;
   final showVolume = false.obs;
   final audioModeSwitching = false.obs;
@@ -852,7 +885,10 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
         _consecutiveFrozenSeconds++;
         if (_consecutiveFrozenSeconds >= 4) {
           _consecutiveFrozenSeconds = 0;
-          log('Playback freeze detected: position stalled at $currentPos for 4s, auto recovering...', name: 'VideoController');
+          log(
+            'Playback freeze detected: position stalled at $currentPos for 4s, auto recovering...',
+            name: 'VideoController',
+          );
           _scheduleAutoRecovery('playback_frozen_stall');
         }
       } else {
@@ -1475,6 +1511,7 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
       releaseOrientation: WindowService().followSystemOrientation,
     );
     GlobalPlayerService.instance.player.isSystemFullscreen.value = false;
+    resetVideoZoom();
   }
 
   bool _fullscreenTransitioning = false;
@@ -1536,6 +1573,7 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
     _fullscreenOrientationRestore.begin(restorePortraitOnExit: isMobile && forceLandscape);
     await WindowService().doEnterFullScreen();
     GlobalPlayerService.instance.player.isSystemFullscreen.value = true;
+    resetVideoZoom();
 
     // Desktop full screen is already handled by window_manager above. Calling
     // landScape there issued a second setFullScreen(true) while the first
@@ -1608,6 +1646,7 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
         return;
       }
       GlobalPlayerService.instance.player.isSystemFullscreen.value = true;
+      resetVideoZoom();
       await WindowService().verticalScreen();
       enableController();
     } finally {
@@ -1674,6 +1713,7 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
       _livePlayController.setWidescreen();
       GlobalPlayerService.instance.player.isWindowFullscreen.value = true;
     }
+    resetVideoZoom();
     GlobalPlayerService.instance.player.isSystemFullscreen.value = false;
     enableController();
   }
@@ -1789,6 +1829,7 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
     scheduleScrollController.dispose();
     _controlHoverOwners.clear();
     _isMouseOverPlayer = false;
+    resetVideoZoom();
     unawaited(_disposeAsync());
 
     super.dispose();

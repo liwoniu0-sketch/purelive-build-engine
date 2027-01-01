@@ -516,11 +516,7 @@ class DouyinSite
     final gameData = room is Map ? room['game_data'] : null;
     final gameTagInfo = gameData is Map ? gameData['game_tag_info'] : null;
     final gameName = gameTagInfo is Map ? gameTagInfo['game_tag_name']?.toString().trim() : null;
-    for (final candidate in [
-      gameName,
-      title(roadMap is Map ? roadMap['sub_partition'] : null),
-      title(roadMap),
-    ]) {
+    for (final candidate in [gameName, title(roadMap is Map ? roadMap['sub_partition'] : null), title(roadMap)]) {
       if (candidate != null && candidate.isNotEmpty) return candidate;
     }
     return '';
@@ -939,7 +935,144 @@ class DouyinSite
 
   @override
   Future<List<LiveAnchorItem>> searchAnchors(String keyword, {int page = 1, int pageSize = 30}) async {
-    throw Exception("抖音暂不支持搜索主播，请直接搜索直播间");
+    final items = await DouyinSearch.searchAnchors(keyword, page: page, pageSize: pageSize);
+
+    if (items.isEmpty) {
+      return items;
+    }
+
+    return _resolveAnchorRooms(items);
+  }
+
+  static const int _anchorRoomResolveLimit = 16;
+  static const Duration _anchorRoomResolveTimeout = Duration(seconds: 8);
+
+  /// Resolves the playable room for anchors whose search payload did not
+  /// include a room identity (common for currently live accounts: the search
+  /// result only carries `live_status`, while the room belongs to the profile).
+  Future<List<LiveAnchorItem>> _resolveAnchorRooms(List<LiveAnchorItem> items) async {
+    final unresolved = <LiveAnchorItem>[];
+
+    for (final item in items) {
+      if (item.liveStatus && item.roomId.isEmpty && item.secUid.isNotEmpty) {
+        unresolved.add(item);
+      }
+    }
+
+    if (unresolved.isEmpty) {
+      return items;
+    }
+
+    final resolved = <String, String>{};
+
+    for (var i = 0; i < unresolved.length && i < _anchorRoomResolveLimit; i++) {
+      final item = unresolved[i];
+
+      try {
+        final room = await _resolveAnchorRoom(item).timeout(_anchorRoomResolveTimeout);
+
+        if (room != null && room.roomId != null && room.roomId!.isNotEmpty) {
+          resolved[item.secUid] = room.roomId!;
+        }
+      } catch (e) {
+        CoreLog.error(e);
+      }
+    }
+
+    if (resolved.isEmpty) {
+      return items;
+    }
+
+    return [
+      for (final item in items)
+        if (resolved.containsKey(item.secUid))
+          LiveAnchorItem(
+            roomId: resolved[item.secUid]!,
+            avatar: item.avatar,
+            userName: item.userName,
+            liveStatus: item.liveStatus,
+            secUid: item.secUid,
+            uniqueId: item.uniqueId,
+            followers: item.followers,
+            verifiedReason: item.verifiedReason,
+          )
+        else
+          item,
+    ];
+  }
+
+  /// Resolves the active broadcast room of an account from its public id.
+  Future<LiveRoom?> _resolveAnchorRoom(LiveAnchorItem item) async {
+    final secUid = item.secUid;
+
+    if (secUid.isEmpty) {
+      return null;
+    }
+
+    final data = await _getRoomDataBySecUid(secUid);
+    final rooms = data['data'];
+
+    if (rooms is! List || rooms.isEmpty) {
+      return null;
+    }
+
+    final room = _asStringMap(rooms.first);
+
+    if (room == null) {
+      return null;
+    }
+
+    final owner = _asStringMap(room['owner']) ?? const <String, dynamic>{};
+    final webRid = _firstText([owner['web_rid'], room['web_rid']]);
+
+    if (webRid.isEmpty) {
+      return null;
+    }
+
+    final user = _asStringMap(data['user']) ?? const <String, dynamic>{};
+    final isLive = _douyinIsLive(room, data);
+    final totalViewers = isLive ? douyinTotalViewers(room) : '';
+    final onlineViewers = isLive ? douyinOnlineViewers(room) : '';
+    final nativeAudience = totalViewers.isNotEmpty ? totalViewers : onlineViewers;
+
+    return LiveRoom(
+      roomId: webRid,
+      title: _firstText([room['title'], item.userName]),
+      cover: isLive ? _firstImageUrl([room['cover']]) : '',
+      nick: _firstText([owner['nickname'], user['nickname'], item.userName]),
+      avatar: _firstImageUrl([owner['avatar_thumb'], owner['avatar_large'], user['avatar_thumb'], item.avatar]),
+      watching: nativeAudience,
+      totalViewers: totalViewers,
+      onlineViewers: onlineViewers,
+      audienceMetricType: totalViewers.isNotEmpty ? AudienceMetricType.totalViewers : AudienceMetricType.onlineViewers,
+      platform: PlatformIds.douyin,
+      area: '',
+      status: isLive,
+      liveStatus: isLive ? LiveStatus.live : LiveStatus.offline,
+      link: 'https://live.douyin.com/$webRid',
+      introduction: owner['signature']?.toString() ?? '',
+    );
+  }
+
+  /// Resolves a live room by the anchor's `sec_uid` (the room id is only
+  /// known while the account is broadcasting).
+  Future<Map> _getRoomDataBySecUid(String secUid) async {
+    final requestHeader = await getRequestHeaders();
+    final queryParams = <String, dynamic>{'device_platform': 'webapp', 'aid': '6383', 'sec_user_id': secUid};
+    final targetUrl = DouyinUtils.buildRequestUrl("https://live.douyin.com/webcast/room/web/enter/", queryParams);
+    final result = await HttpClient.instance.getJson(targetUrl, header: requestHeader);
+
+    final map = _asStringMap(result);
+
+    if (map == null) {
+      return const <String, dynamic>{};
+    }
+
+    if (map['data'] is Map) {
+      return _asStringMap(map['data']) ?? const <String, dynamic>{};
+    }
+
+    return const <String, dynamic>{};
   }
 
   @override

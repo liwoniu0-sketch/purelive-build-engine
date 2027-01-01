@@ -9,6 +9,8 @@ import 'package:flame_barrage/flame_barrage.dart';
 import 'package:pure_live/core/models/live_message.dart';
 import 'package:pure_live/core/models/live_room.dart';
 import 'package:pure_live/core/player/models/player_engine.dart';
+import 'package:pure_live/core/player/models/video_zoom_state.dart';
+import 'package:pure_live/core/player/presentation/player_ui_controller.dart' show PlayerZoomHost;
 import 'package:pure_live/core/stream/hls_source_query_policy.dart';
 import 'package:pure_live/core/player/core/audio_only_mode_policy.dart';
 import 'package:pure_live/core/player/core/dummy_video_policy.dart';
@@ -309,6 +311,7 @@ final class LivePlayerFacade {
     if (Platform.isAndroid || Platform.isIOS) return 1.0;
     return (room?.getSavedVolume() ?? 1.0).clamp(0.0, 1.0);
   }
+
   Future<void> setAudioOnly(bool audioOnly) => _controller.setAudioOnly(audioOnly);
   void setPresentationVisible(bool visible) => _controller.setPresentationVisible(visible);
 
@@ -624,8 +627,18 @@ final class LivePlayerFacade {
     );
   }
 
-  Future<void> showAppFloating({Widget Function(BuildContext)? danmakuBuilder}) =>
-      floating.showAppFloating(danmakuBuilder: danmakuBuilder ?? buildFloatingDanmaku);
+  /// Picture zoom belongs to the full presentation: the in-app small window and
+  /// PiP show the raw picture, so the next full view starts unzoomed.
+  void resetPictureZoom() {
+    final controller = _activeVideoController;
+    if (controller is PlayerZoomHost) controller.setZoomState(VideoZoomState.identity);
+  }
+
+  Future<void> showAppFloating({Widget Function(BuildContext)? danmakuBuilder}) {
+    resetPictureZoom();
+    return floating.showAppFloating(danmakuBuilder: danmakuBuilder ?? buildFloatingDanmaku);
+  }
+
   Future<void> closeAppFloating() => floating.closeAppFloating();
   void prepareRoomSessionReentry([LiveRoom? liveroom]) => floating.prepare();
   FacadeStreamCommit? consumeRoomSessionReentry([LiveRoom? liveroom]) {
@@ -638,6 +651,7 @@ final class LivePlayerFacade {
   void setVideoPresentationVisible(bool visible) => setPresentationVisible(visible);
 
   Future<void> enablePip() async {
+    resetPictureZoom();
     _pipStateSub ??= windowsPipDriver.onPipChanged.listen((pip) {
       // The pip driver is the authority on whether the presentation is
       // active; without this bridge the room UI never learns the window
@@ -749,11 +763,13 @@ final class LivePlayerFacade {
     Color? surfaceColor,
     double? videoViewportAspectRatio,
     Object? portraitFullscreenDisplayMode,
+    Widget Function(Widget video)? wrapVideo,
   }) {
     final resolved = fit is int
         ? (fitList == null || fitList.isEmpty ? BoxFit.contain : fitList[fit.clamp(0, fitList.length - 1)])
         : fit as BoxFit;
-    final video = getVideoWidget(resolved);
+    final rawVideo = getVideoWidget(resolved);
+    final video = wrapVideo == null ? rawVideo : wrapVideo(rawVideo);
     final children = <Widget>[video, ?pictureCover, ?controls];
     if (children.length == 1) return video;
     // expand is load-bearing: a default (loose) Stack sizes itself to the

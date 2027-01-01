@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:pure_live/core/index.dart';
+import 'package:pure_live/core/player/models/video_zoom_state.dart';
 
 /// What the shared player surface needs from whoever owns playback.
 ///
@@ -109,6 +110,31 @@ bool startsInSystemHomeGestureZone({required Offset localPosition, required Size
   return localPosition.dy >= surfaceSize.height - zoneHeight;
 }
 
+/// Picture zoom/pan that a surface gesture layer may drive.
+///
+/// Only a player that lets the viewer pinch the picture in fullscreen supplies
+/// one; a player without zoom leaves the layer's `zoom` null and keeps
+/// brightness/volume on every vertical drag.
+///
+/// Responsibilities:
+///
+/// - say whether pinch/pan may act on the picture right now
+/// - hold and replace the current [VideoZoomState]
+///
+/// It does not:
+///
+/// - interpret gestures (the layer does)
+/// - transform the video widget (the surface does)
+abstract interface class PlayerZoomHost {
+  /// Whether pinch/pan may act on the picture right now (fullscreen, unlocked,
+  /// not floating).
+  bool get zoomGesturesEnabled;
+
+  VideoZoomState get zoomState;
+
+  void setZoomState(VideoZoomState state);
+}
+
 /// The full-surface gesture layer every player shares.
 ///
 /// A vertical drag on the left half changes screen brightness, on the right half
@@ -120,6 +146,7 @@ bool startsInSystemHomeGestureZone({required Offset localPosition, required Size
 /// Responsibilities:
 ///
 /// - recognise the brightness/volume drags and the wheel
+/// - recognise a pinch to zoom the picture and, while zoomed, a drag to pan it
 /// - show the value card for the duration of the gesture
 /// - ignore drags that would race the system's own home gesture
 ///
@@ -129,7 +156,7 @@ bool startsInSystemHomeGestureZone({required Offset localPosition, required Size
 /// - draw the picture or the control bars
 /// - handle taps (the page places its own tap target)
 class PlayerGestureLayer extends StatefulWidget {
-  const PlayerGestureLayer({super.key, required this.controller, this.child, this.enabled = true});
+  const PlayerGestureLayer({super.key, required this.controller, this.child, this.enabled = true, this.zoom});
 
   final PlayerUiController controller;
 
@@ -143,6 +170,9 @@ class PlayerGestureLayer extends StatefulWidget {
   /// portrait-panel restore swipe, for example — turns this off while that
   /// transition is available, so one drag never means two things.
   final bool enabled;
+
+  /// Picture zoom supplied by a player that supports it, or null.
+  final PlayerZoomHost? zoom;
 
   @override
   State<PlayerGestureLayer> createState() => PlayerGestureLayerState();
@@ -163,6 +193,11 @@ class PlayerGestureLayerState extends State<PlayerGestureLayer> {
   PlayerDragSide _side = PlayerDragSide.brightness;
   double _value = 1;
   bool _systemGesture = false;
+
+  /// The scale reported by the previous update of the current pinch. The
+  /// recogniser reports a cumulative scale since the fingers went down, so each
+  /// frame's factor is this frame's value over the previous one.
+  double _lastScale = 1.0;
 
   @override
   void dispose() {
@@ -217,6 +252,46 @@ class PlayerGestureLayerState extends State<PlayerGestureLayer> {
     }
   }
 
+  void _onScaleStart(ScaleStartDetails details) {
+    _lastScale = 1.0;
+    _systemGesture =
+        details.pointerCount <= 1 &&
+        startsInSystemHomeGestureZone(localPosition: details.localFocalPoint, surfaceSize: _surfaceSize);
+  }
+
+  void _onScaleUpdate(ScaleUpdateDetails details) {
+    final zoom = widget.zoom;
+    final surfaceSize = _surfaceSize;
+    if (details.pointerCount >= 2) {
+      if (zoom == null || !zoom.zoomGesturesEnabled) return;
+      final previous = _lastScale <= 0 ? 1.0 : _lastScale;
+      final current = details.scale <= 0 ? 1.0 : details.scale;
+      final factor = current / previous;
+      _lastScale = current;
+      if ((factor - 1.0).abs() < 0.0001) return;
+      zoom.setZoomState(zoom.zoomState.scaleBy(factor, details.localFocalPoint, viewportSize: surfaceSize));
+      return;
+    }
+
+    _lastScale = details.scale <= 0 ? 1.0 : details.scale;
+    // A zoomed picture owns the single-finger drag: it moves the picture
+    // instead of changing brightness or volume, and the viewer resets it from
+    // the control bar.
+    if (zoom != null && zoom.zoomGesturesEnabled && zoom.zoomState.isZoomed) {
+      if (details.focalPointDelta != Offset.zero) {
+        zoom.setZoomState(zoom.zoomState.panBy(details.focalPointDelta, viewportSize: surfaceSize));
+      }
+      return;
+    }
+    if (!widget.enabled || _systemGesture) return;
+    unawaited(_apply(details.localFocalPoint, details.focalPointDelta, surfaceSize));
+  }
+
+  void _onScaleEnd(ScaleEndDetails details) {
+    _lastScale = 1.0;
+    _systemGesture = false;
+  }
+
   void _onVerticalDragStart(DragStartDetails details) {
     _systemGesture = startsInSystemHomeGestureZone(localPosition: details.localPosition, surfaceSize: _surfaceSize);
   }
@@ -241,13 +316,15 @@ class PlayerGestureLayerState extends State<PlayerGestureLayer> {
 
   @override
   Widget build(BuildContext context) {
+    final zoom = widget.zoom;
     return Listener(
       onPointerSignal: (event) {
         if (event is PointerScrollEvent) {
+          if (zoom != null && zoom.zoomGesturesEnabled && zoom.zoomState.isZoomed) return;
           unawaited(_apply(event.localPosition, event.scrollDelta, _surfaceSize));
         }
       },
-      child: GestureDetector(
+      child: RawGestureDetector(
         // Opaque on purpose: this layer paints nothing and its only child is an
         // empty expanding `Stack`, so `deferToChild` left the whole gesture
         // surface out of hit testing — a drag did nothing, and in the room panel
@@ -256,10 +333,39 @@ class PlayerGestureLayerState extends State<PlayerGestureLayer> {
         // hit-test target blocks nothing: this still reports a miss, so a control
         // bar above keeps its taps and a picture below keeps its own gestures.
         behavior: HitTestBehavior.opaque,
-        onVerticalDragStart: _onVerticalDragStart,
-        onVerticalDragUpdate: _onVerticalDragUpdate,
-        onVerticalDragEnd: _onVerticalDragEnd,
-        onVerticalDragCancel: () => _systemGesture = false,
+        // A layer that owns picture zoom uses one scale recogniser for both
+        // gestures. A pinch and a vertical drag recogniser would compete for
+        // the same pointers, and which one won would depend on the order they
+        // accepted; with a single recogniser a pinch is always a pinch and a
+        // one-finger drag is always resolved by the handler below. Layers
+        // without zoom (room panel, local recorder player) keep the plain
+        // vertical drag recogniser so their drag handling is unchanged. While
+        // the layer is disabled no recogniser is registered at all, so the
+        // host's own drag (the portrait restore swipe) is the only claimant.
+        gestures: <Type, GestureRecognizerFactory>{
+          if (widget.enabled)
+            if (zoom == null)
+              VerticalDragGestureRecognizer: GestureRecognizerFactoryWithHandlers<VerticalDragGestureRecognizer>(
+                () => VerticalDragGestureRecognizer(debugOwner: this),
+                (instance) {
+                  instance
+                    ..onStart = _onVerticalDragStart
+                    ..onUpdate = _onVerticalDragUpdate
+                    ..onEnd = _onVerticalDragEnd
+                    ..onCancel = () => _systemGesture = false;
+                },
+              )
+            else
+              ScaleGestureRecognizer: GestureRecognizerFactoryWithHandlers<ScaleGestureRecognizer>(
+                () => ScaleGestureRecognizer(debugOwner: this),
+                (instance) {
+                  instance
+                    ..onStart = _onScaleStart
+                    ..onUpdate = _onScaleUpdate
+                    ..onEnd = _onScaleEnd;
+                },
+              ),
+        },
         child: Stack(
           fit: StackFit.expand,
           children: [

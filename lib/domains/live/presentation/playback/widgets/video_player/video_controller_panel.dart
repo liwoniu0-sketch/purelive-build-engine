@@ -191,7 +191,11 @@ class _VideoControllerPanelState extends State<VideoControllerPanel> {
           return MouseRegion(
             onHover: (_) => controller.onMouseHoverPlayer(),
             onExit: (_) => controller.onMouseExitPlayer(),
-            cursor: !controller.showController.value ? SystemMouseCursors.none : SystemMouseCursors.basic,
+            cursor: !controller.showController.value
+                ? SystemMouseCursors.none
+                : controller.zoomState.isZoomed
+                ? SystemMouseCursors.grab
+                : SystemMouseCursors.basic,
             child: Stack(
               children: [
                 Container(
@@ -325,8 +329,10 @@ class _VideoControllerPanelState extends State<VideoControllerPanel> {
                     // while that transition is available; one drag must not
                     // mean both "restore the panel" and "change brightness".
                     enabled: screenMode != VideoMode.portraitFullscreen,
+                    zoom: controller,
                   ),
                 ),
+                _VideoZoomBadge(controller: controller),
                 LockButton(controller: controller),
                 const PortraitStreamDiagnosticsBadge(),
                 TopActionBar(
@@ -1437,6 +1443,7 @@ class BottomActionBar extends StatelessWidget {
         // off-screen after the video-fit option landed (v3.15 report).
         if (PlatformUtils.isMobile && portraitPinned) PortraitFullscreenDisplayModeButton(controller: controller),
         if (PlatformUtils.isMobile && portraitPinned) PortraitOrientationButton(controller: controller),
+        if (controller.videoZoom.value.isZoomed) VideoZoomResetButton(controller: controller),
         const PlayerVideoFitButton(),
         if (Platform.isWindows) OverlayVolumeControl(controller: controller),
         if (Platform.isWindows &&
@@ -1446,6 +1453,54 @@ class BottomActionBar extends StatelessWidget {
         if (includeExpand && !GlobalPlayerService.instance.player.isWindowFullscreen.value)
           ExpandButton(controller: controller),
       ],
+    );
+  }
+}
+
+/// Shows the current picture magnification while the viewer has zoomed in.
+class _VideoZoomBadge extends StatelessWidget {
+  const _VideoZoomBadge({required this.controller});
+
+  final VideoController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final zoom = controller.videoZoom.value;
+      if (!zoom.isZoomed) return const SizedBox.shrink();
+      return Positioned(
+        top: 64,
+        right: 16,
+        child: IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              child: Text(
+                '${zoom.clampedScale.toStringAsFixed(1)}x',
+                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+}
+
+/// Returns a zoomed picture to its centred, unzoomed frame.
+class VideoZoomResetButton extends StatelessWidget {
+  const VideoZoomResetButton({super.key, required this.controller});
+
+  final VideoController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: i18n('video_zoom_reset'),
+      icon: const Icon(Icons.center_focus_weak_rounded, size: 22),
+      color: Colors.white,
+      onPressed: controller.resetVideoZoom,
     );
   }
 }

@@ -2650,5 +2650,16 @@
   "player_pause": "暂停",
   "player_back_to_room": "回到直播间",
   "account_email_undisclosed": "未公开邮箱",
-  "live_sc_read_failed": "SC读取失败"
+  "live_sc_read_failed": "SC读取失败",
+  "search_mode_rooms": "直播间",
+  "search_mode_anchors": "博主",
+  "search_anchor_title": "搜索博主",
+  "search_anchor_desc": "输入关键词搜索抖音博主，正在直播的博主可直接进入直播间",
+  "search_anchor_capability": "抖音博主搜索依赖网页接口，结果可能不完整；未开播博主会在内置浏览器中打开其主页。若搜索为空，请在设置中配置抖音 Cookie 后重试。",
+  "search_no_anchor_results": "没有找到博主",
+  "search_anchor_offline": "未开播",
+  "search_anchor_not_live": "该博主当前未开播",
+  "search_anchor_select_platform": "请先在上方选择抖音，再搜索博主",
+  "search_anchor_douyin_id": "抖音号：{id}",
+  "video_zoom_reset": "重置画面缩放"
 }

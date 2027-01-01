@@ -6,6 +6,7 @@ import 'package:pure_live/core/network/request_scope.dart';
 import 'package:pure_live/shared/platforms/live_search.dart';
 
 import 'package:pure_live/core/index.dart';
+import 'package:pure_live/core/models/live_anchor_item.dart';
 import 'package:pure_live/domains/live/presentation/search/search_capability.dart';
 import 'package:pure_live/domains/live/presentation/search/search_ranking.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -14,6 +15,9 @@ import 'package:pure_live/domains/live/data/platforms/sites.dart';
 const Duration liveSearchRequestTimeout = Duration(seconds: 12);
 const int maxConsecutiveStagnantSearchPages = 2;
 const int maxConcurrentNativeSearchSites = 12;
+
+/// What the search page is looking up for the selected platform.
+enum SearchMode { rooms, anchors }
 
 class SearchController extends GetxController {
   SearchController({List<Site>? searchSites, this.requestTimeout = liveSearchRequestTimeout})
@@ -54,13 +58,21 @@ class SearchController extends GetxController {
   final errorMessage = ''.obs;
   final includeOffline = true.obs;
   final sortMode = LiveSearchSortMode.smart.obs;
+
+  /// Search target: live rooms or accounts (anchors). Anchor search is
+  /// currently provided by Douyin only.
+  final searchMode = SearchMode.rooms.obs;
+  final anchors = <LiveAnchorItem>[].obs;
+  final anchorsSearched = false.obs;
+  final anchorsHasMore = false.obs;
+  final Map<String, LiveAnchorItem> _anchorResults = {};
   final ScrollController scrollController = createPureLiveScrollController();
   bool _isWebView2Available = true;
   bool _webView2DialogOpen = false;
   int _searchGeneration = 0;
   int _currentPage = 0;
   String _activeKeyword = '';
-  ({int platformIndex, String keyword})? _initialSearchKey;
+  ({int platformIndex, String keyword, SearchMode mode})? _initialSearchKey;
   Future<void>? _initialSearchTask;
   final Map<String, LiveRoom> _rawResults = {};
   final Map<String, bool> _hasMoreByPlatform = {};
@@ -72,6 +84,10 @@ class SearchController extends GetxController {
     if (selectedIndex == index.v) return;
     _invalidateSearch();
     index.value = selectedIndex;
+    if (searchMode.value == SearchMode.anchors && !supportsAnchorSearchForSelection) {
+      searchMode.value = SearchMode.rooms;
+      _clearAnchors();
+    }
     if (!searched.v) return;
     if (searchController.text.trim().isNotEmpty) {
       doSearch();
@@ -90,6 +106,26 @@ class SearchController extends GetxController {
     hasMore.v = false;
     searched.v = false;
     errorMessage.v = '';
+    _clearAnchors();
+  }
+
+  /// Whether the currently selected platform can search accounts natively.
+  bool get supportsAnchorSearchForSelection {
+    if (index.v <= 0 || index.v > sites.length) return false;
+    return LiveSearchCapabilities.forPlatform(sites[index.v - 1].id).supportsAnchorSearch;
+  }
+
+  /// Switches between live rooms and accounts. Only callable when the selected
+  /// platform supports anchor search; otherwise the room mode is kept.
+  void setSearchMode(SearchMode mode) {
+    if (!_active || mode == searchMode.value) return;
+    if (mode == SearchMode.anchors && !supportsAnchorSearchForSelection) return;
+    _invalidateSearch();
+    searchMode.value = mode;
+    errorMessage.v = '';
+    if (searchController.text.trim().isNotEmpty) {
+      unawaited(doSearch());
+    }
   }
 
   void _handleSearchScroll() {
@@ -98,8 +134,11 @@ class SearchController extends GetxController {
   }
 
   TextEditingController searchController = TextEditingController();
-  String buildSearchUrl(String platform, String keyword) {
+  String buildSearchUrl(String platform, String keyword, {SearchMode? mode}) {
     final q = Uri.encodeComponent(keyword);
+    if (platform == Sites.douyinSite && (mode ?? searchMode.value) == SearchMode.anchors) {
+      return "https://www.douyin.com/search/$q?type=user";
+    }
     switch (platform) {
       case Sites.weiboSite:
         throw StateError('Weibo supports exact broadcast lookup, not web keyword search');
@@ -180,7 +219,7 @@ class SearchController extends GetxController {
       return Future<void>.value();
     }
 
-    final key = (platformIndex: index.v, keyword: keyword);
+    final key = (platformIndex: index.v, keyword: keyword, mode: searchMode.v);
     final inFlight = _initialSearchTask;
     // Enter and the toolbar action can dispatch in the same frame. Preserve
     // the useful request (including a partially completed all-site search)
@@ -210,12 +249,30 @@ class SearchController extends GetxController {
     loadingMore.v = false;
     pendingSiteCount.v = 0;
     hasMore.v = false;
-    searched.v = true;
+    searched.v = searchMode.value != SearchMode.anchors;
     errorMessage.v = '';
     _rawResults.clear();
     _hasMoreByPlatform.clear();
     _stagnantPagesByPlatform.clear();
     results.clear();
+
+    if (searchMode.value == SearchMode.anchors) {
+      if (index.v == 0) {
+        // "All" does not define an anchor scope: only a single platform can
+        // be searched for accounts.
+        _clearAnchors();
+        anchorsSearched.value = true;
+        searched.v = true;
+        errorMessage.v = i18n('search_anchor_select_platform');
+        loading.v = false;
+        loadingMore.v = false;
+        pendingSiteCount.v = 0;
+        return;
+      }
+      _clearAnchors();
+      await _searchAnchorPage(keyword: keyword, page: 1, generation: generation, append: false);
+      return;
+    }
 
     await _searchPage(keyword: keyword, page: 1, generation: generation, append: false);
   }
@@ -224,6 +281,10 @@ class SearchController extends GetxController {
     if (!_active || loading.v || loadingMore.v || !hasMore.v || _activeKeyword.isEmpty) return;
     final generation = _searchGeneration;
     loadingMore.v = true;
+    if (searchMode.value == SearchMode.anchors) {
+      await _searchAnchorPage(keyword: _activeKeyword, page: _currentPage + 1, generation: generation, append: true);
+      return;
+    }
     await _searchPage(keyword: _activeKeyword, page: _currentPage + 1, generation: generation, append: true);
   }
 
@@ -309,6 +370,120 @@ class SearchController extends GetxController {
     loading.v = false;
     loadingMore.v = false;
     pendingSiteCount.v = 0;
+  }
+
+  void _clearAnchors() {
+    _anchorResults.clear();
+    anchors.assignAll(const <LiveAnchorItem>[]);
+    anchorsSearched.value = false;
+    anchorsHasMore.value = false;
+  }
+
+  Future<void> _searchAnchorPage({
+    required String keyword,
+    required int page,
+    required int generation,
+    required bool append,
+  }) async {
+    final site = index.v > 0 && index.v <= sites.length ? sites[index.v - 1] : null;
+    final capability = site == null ? null : LiveSearchCapabilities.forPlatform(site.id);
+
+    if (site == null || capability == null || !capability.supportsAnchorSearch) {
+      if (!_isCurrent(generation)) return;
+      errorMessage.v = i18n('search_web_only_platform', args: {'site': site?.name ?? i18n('site_all')});
+      anchorsSearched.value = true;
+      anchorsHasMore.value = false;
+      hasMore.v = false;
+      searched.v = true;
+      loading.v = false;
+      loadingMore.v = false;
+      pendingSiteCount.v = 0;
+      return;
+    }
+
+    pendingSiteCount.v = 1;
+    final cancel = _searchCancel!;
+
+    try {
+      final fetched = await withRequestCancellation(cancel, (transport) async {
+        if (transport.isCancelled) throw transport.cancelError!;
+        var expired = false;
+        final timer = Timer(requestTimeout, () {
+          expired = true;
+          transport.cancel();
+        });
+        try {
+          final work = site.liveSite.searchAnchors(keyword, page: page);
+          // The anchor contract has no transport cancellation parameter, so
+          // stop waiting once the scope is cancelled without claiming that
+          // the underlying HTTP request was aborted.
+          final result = await Future.any<List<LiveAnchorItem>>([
+            work,
+            transport.whenCancel.then<List<LiveAnchorItem>>((_) => throw transport.cancelError!),
+          ]);
+          if (transport.isCancelled) throw transport.cancelError!;
+          return result;
+        } catch (_) {
+          if (expired && !cancel.isCancelled) throw TimeoutException('Native anchor search deadline', requestTimeout);
+          rethrow;
+        } finally {
+          timer.cancel();
+        }
+      });
+
+      if (!_isCurrent(generation)) return;
+
+      final beforeCount = _anchorResults.length;
+      for (final anchor in fetched) {
+        _anchorResults[_anchorKey(anchor)] = anchor;
+      }
+      final addedCount = _anchorResults.length - beforeCount;
+      anchors.assignAll(_sortAnchors(_anchorResults.values));
+
+      _currentPage = page;
+      anchorsSearched.value = true;
+      searched.v = true;
+      final canLoadMore = capability.supportsPagination && fetched.isNotEmpty && addedCount > 0;
+      hasMore.v = canLoadMore;
+      anchorsHasMore.value = canLoadMore;
+      errorMessage.v = '';
+    } catch (e) {
+      if (!_isCurrent(generation)) return;
+      debugPrint('Native anchor search failed for ${site.id}: $e');
+      searched.v = true;
+      anchorsSearched.value = true;
+      hasMore.v = false;
+      anchorsHasMore.value = false;
+      errorMessage.v = i18n('search_partial_failure', args: {'sites': site.name});
+    } finally {
+      if (_isCurrent(generation)) {
+        loading.v = false;
+        loadingMore.v = false;
+        pendingSiteCount.v = 0;
+      }
+    }
+  }
+
+  String _anchorKey(LiveAnchorItem anchor) {
+    if (anchor.secUid.isNotEmpty) return 'douyin:anchor:${anchor.secUid}';
+    if (anchor.uniqueId.isNotEmpty) return 'douyin:anchor:${anchor.uniqueId}';
+    return 'douyin:anchor:${anchor.userName}';
+  }
+
+  /// Live anchors first, then the largest follower count, then the account
+  /// name. Offline anchors stay after live ones even when the follower count
+  /// is higher, so results stay predictable without a separate sort control.
+  List<LiveAnchorItem> _sortAnchors(Iterable<LiveAnchorItem> input) {
+    final list = input.toList();
+    list.sort((a, b) {
+      final liveOrder = (b.liveStatus ? 1 : 0).compareTo(a.liveStatus ? 1 : 0);
+      if (liveOrder != 0) return liveOrder;
+      final followerOrder = LiveRoom.parseAudienceNumber(b.followers)
+          .compareTo(LiveRoom.parseAudienceNumber(a.followers));
+      if (followerOrder != 0) return followerOrder;
+      return a.userName.toLowerCase().compareTo(b.userName.toLowerCase());
+    });
+    return list;
   }
 
   Stream<_SiteSearchBatch> _searchSitesBounded(
@@ -538,6 +713,13 @@ class SearchController extends GetxController {
       return;
     }
     final url = buildSearchUrl(site.id, keyword);
+    await openWebUrl(url, platform: site.id);
+  }
+
+  /// Opens a web page in the in-app browser (or the system browser on Linux,
+  /// where the WebView is not available).
+  Future<void> openWebUrl(String url, {String? platform}) async {
+    if (url.isEmpty) return;
     if (Platform.isLinux) {
       final opened = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
       if (_active && !opened) ToastUtil.show(i18n('external_browser_not_opened'));
@@ -547,7 +729,35 @@ class SearchController extends GetxController {
       showWebView2MissingDialog();
       return;
     }
-    Get.toNamed(RoutePath.kWebSearch, arguments: {'url': url, 'platform': site.id});
+    Get.toNamed(RoutePath.kWebSearch, arguments: {'url': url, 'platform': platform ?? Sites.douyinSite});
+  }
+
+  /// Opens an anchor result: live and playable anchors open the room directly;
+  /// offline (or room-less) anchors open their profile when available.
+  Future<void> openAnchor(LiveAnchorItem anchor) async {
+    if (anchor.isPlayable) {
+      unawaited(
+        AppNavigator.toLiveRoomDetail(
+          liveRoom: LiveRoom(
+            roomId: anchor.roomId,
+            title: anchor.userName,
+            nick: anchor.userName,
+            avatar: anchor.avatar,
+            platform: Sites.douyinSite,
+            status: true,
+            liveStatus: LiveStatus.live,
+            link: 'https://live.douyin.com/${anchor.roomId}',
+          ),
+        ),
+      );
+      return;
+    }
+    final url = anchor.profileUrl;
+    if (url.isNotEmpty) {
+      await openWebUrl(url, platform: Sites.douyinSite);
+      return;
+    }
+    ToastUtil.show(i18n('search_anchor_not_live'));
   }
 
   void showWebView2MissingDialog() {
@@ -641,6 +851,7 @@ class SearchController extends GetxController {
     for (final worker in _audienceWorkers) {
       worker.dispose();
     }
+    _clearAnchors();
     super.onClose();
   }
 }

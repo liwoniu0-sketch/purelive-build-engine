@@ -3,6 +3,7 @@ import 'package:pure_live/core/player/core/portrait_stream_support.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/video_controller.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/picture_cover.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/video_controller_panel.dart';
+import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/video_zoom_surface.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/playback_failure_overlay.dart';
 import 'package:pure_live/domains/live/domain/global_player_service.dart';
 
@@ -46,6 +47,7 @@ class _VideoPlayerState extends State<VideoPlayer> {
           surfaceColor: widget.surfaceColor,
           videoViewportAspectRatio: widget.videoViewportAspectRatio,
           portraitFullscreenDisplayMode: widget.portraitFullscreenDisplayMode,
+          wrapVideo: (video) => VideoZoomSurface(controller: controller, child: video),
         ),
       );
     });

@@ -2650,5 +2650,16 @@
   "player_pause": "Pause",
   "player_back_to_room": "Back to the room",
   "account_email_undisclosed": "No email shared",
-  "live_sc_read_failed": "Super Chat lookup failed"
+  "live_sc_read_failed": "Super Chat lookup failed",
+  "search_mode_rooms": "Live rooms",
+  "search_mode_anchors": "Creators",
+  "search_anchor_title": "Search creators",
+  "search_anchor_desc": "Enter a keyword to find Douyin creators; creators who are live open directly in the player",
+  "search_anchor_capability": "Douyin creator search uses the web API and may be incomplete; offline creators open their profile in the built-in browser. If results are empty, configure a Douyin cookie in Settings and retry.",
+  "search_no_anchor_results": "No creators found",
+  "search_anchor_offline": "Offline",
+  "search_anchor_not_live": "This creator is not live right now",
+  "search_anchor_select_platform": "Select Douyin above before searching creators",
+  "search_anchor_douyin_id": "Douyin ID: {id}",
+  "video_zoom_reset": "Reset zoom"
 }

@@ -12,11 +12,19 @@ enum NativeSearchCoverage {
 }
 
 class LiveSearchCapability {
-  const LiveSearchCapability({required this.coverage, required this.supportsPagination, this.supportsWebSearch = true});
+  const LiveSearchCapability({
+    required this.coverage,
+    required this.supportsPagination,
+    this.supportsWebSearch = true,
+    this.supportsAnchorSearch = false,
+  });
 
   final NativeSearchCoverage coverage;
   final bool supportsPagination;
   final bool supportsWebSearch;
+
+  /// Whether the adapter can search accounts (anchors) in addition to rooms.
+  final bool supportsAnchorSearch;
 
   bool get supportsNativeSearch =>
       coverage != NativeSearchCoverage.webOnly && coverage != NativeSearchCoverage.unavailable;
@@ -121,7 +129,11 @@ class LiveSearchCapabilities {
     Sites.bilibiliSite: LiveSearchCapability(coverage: NativeSearchCoverage.liveAndOffline, supportsPagination: true),
     Sites.douyuSite: LiveSearchCapability(coverage: NativeSearchCoverage.liveAndOffline, supportsPagination: true),
     Sites.huyaSite: LiveSearchCapability(coverage: NativeSearchCoverage.liveOnly, supportsPagination: true),
-    Sites.douyinSite: LiveSearchCapability(coverage: NativeSearchCoverage.liveOnly, supportsPagination: true),
+    Sites.douyinSite: LiveSearchCapability(
+      coverage: NativeSearchCoverage.liveOnly,
+      supportsPagination: true,
+      supportsAnchorSearch: true,
+    ),
     Sites.kuaishouSite: LiveSearchCapability(coverage: NativeSearchCoverage.liveAndOffline, supportsPagination: true),
     Sites.ccSite: LiveSearchCapability(coverage: NativeSearchCoverage.liveAndOffline, supportsPagination: true),
     Sites.twitchSite: LiveSearchCapability(coverage: NativeSearchCoverage.liveAndOffline, supportsPagination: true),

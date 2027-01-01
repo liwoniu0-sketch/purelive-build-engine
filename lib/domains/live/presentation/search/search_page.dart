@@ -1,5 +1,6 @@
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:pure_live/core/index.dart';
+import 'package:pure_live/domains/live/presentation/search/anchor_search_card.dart';
 import 'package:pure_live/domains/live/presentation/search/search_ranking.dart';
 import 'package:pure_live/domains/live/presentation/search/search_controller.dart' as pure_live;
 import 'package:pure_live/domains/live/presentation/search/search_platform_strip.dart';
@@ -77,6 +78,9 @@ class SearchPage extends GetView<pure_live.SearchController> {
   }
 
   List<Widget> _buildSlivers(BuildContext context, double width) {
+    if (controller.searchMode.v == pure_live.SearchMode.anchors) {
+      return _buildAnchorSlivers(context, width);
+    }
     final columns = width > 1280 ? 5 : (width > 960 ? 4 : (width > 640 ? 3 : 2));
     const spacing = 8.0;
 
@@ -169,6 +173,130 @@ class SearchPage extends GetView<pure_live.SearchController> {
     ];
   }
 
+  List<Widget> _buildAnchorSlivers(BuildContext context, double width) {
+    final columns = width > 1100 ? 3 : (width > 640 ? 2 : 1);
+    const spacing = 8.0;
+
+    return [
+      SliverToBoxAdapter(child: _SearchOptions(controller: controller)),
+      if (controller.pendingSiteCount.v > 0 && !controller.loading.v)
+        const SliverToBoxAdapter(child: LinearProgressIndicator(minHeight: 2)),
+      if (controller.loading.v || !controller.anchorsSearched.v || controller.anchors.isEmpty)
+        _buildStatusSliver(_buildAnchorStatus())
+      else ...[
+        if (controller.errorMessage.v.isNotEmpty)
+          SliverToBoxAdapter(
+            child: MaterialBanner(
+              content: Text(controller.errorMessage.v),
+              forceActionsBelow: true,
+              actions: [
+                if (controller.canOpenWebSearch)
+                  TextButton(onPressed: controller.openWebSearch, child: Text(i18n('continue_web_search'))),
+                TextButton(
+                  onPressed: () => controller.errorMessage.v = '',
+                  child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+                ),
+              ],
+            ),
+          ),
+        SliverPadding(
+          padding: const EdgeInsets.all(8),
+          // Rows size themselves to the tallest card in the row so larger font
+          // scales never clip the account information.
+          sliver: SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, row) => Padding(
+                padding: const EdgeInsets.only(bottom: spacing),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var column = 0; column < columns; column++) ...[
+                      if (column > 0) const SizedBox(width: spacing),
+                      Expanded(
+                        child: row * columns + column < controller.anchors.length
+                            ? IndexedSemantics(
+                                index: row * columns + column,
+                                child: AnchorSearchCard(
+                                  key: ValueKey(
+                                    'douyin:anchor:${controller.anchors[row * columns + column].secUid.isNotEmpty ? controller.anchors[row * columns + column].secUid : controller.anchors[row * columns + column].userName}',
+                                  ),
+                                  anchor: controller.anchors[row * columns + column],
+                                  dense: true,
+                                  onTap: () => controller.openAnchor(controller.anchors[row * columns + column]),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              childCount: (controller.anchors.length + columns - 1) ~/ columns,
+              addSemanticIndexes: false,
+              addAutomaticKeepAlives: false,
+              addRepaintBoundaries: true,
+            ),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+              child: Center(
+                child: controller.loadingMore.v
+                    ? const SizedBox.square(dimension: 28, child: CircularProgressIndicator(strokeWidth: 2.5))
+                    : controller.anchorsHasMore.v
+                    ? TextButton.icon(
+                        onPressed: controller.loadMore,
+                        icon: const Icon(Icons.expand_more_rounded),
+                        label: Text(i18n('load_more_results')),
+                      )
+                    : Text(
+                        i18n('all_results_loaded'),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  Widget _buildAnchorStatus() {
+    if (controller.loading.v) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (!controller.anchorsSearched.v) {
+      return AppStatusView(
+        type: AppStatusType.empty,
+        icon: Icons.person_search_rounded,
+        title: i18n('search_anchor_title'),
+        subtitle: i18n('search_anchor_desc'),
+      );
+    }
+    final canRetry = controller.errorMessage.v.isNotEmpty && controller.supportsAnchorSearchForSelection;
+    final canOpenWeb = controller.canOpenWebSearch;
+    return AppStatusView(
+      type: AppStatusType.empty,
+      icon: Icons.person_off_rounded,
+      title: i18n('search_no_anchor_results'),
+      subtitle: controller.errorMessage.v,
+      buttonText: canRetry
+          ? i18n('retry')
+          : !canOpenWeb
+          ? null
+          : i18n('continue_web_search'),
+      onButtonPressed: canRetry
+          ? controller.doSearch
+          : !canOpenWeb
+          ? null
+          : controller.openWebSearch,
+    );
+  }
+
   Widget _buildStatusSliver(Widget status) {
     return SliverLayoutBuilder(
       builder: (context, constraints) => SliverToBoxAdapter(
@@ -248,57 +376,88 @@ class _SearchOptions extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                physics: const PureLiveBoundedScrollPhysics(),
-                clipBehavior: Clip.hardEdge,
-                child: Row(
-                  children: [
-                    FilterChip(
-                      avatar: const Icon(Icons.offline_bolt_rounded, size: 17),
-                      label: Text(i18n('search_include_offline')),
-                      selected: controller.includeOffline.v,
-                      onSelected: controller.setIncludeOffline,
+              if (controller.supportsAnchorSearchForSelection) ...[
+                SegmentedButton<pure_live.SearchMode>(
+                  key: const ValueKey('search-mode-selector'),
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: pure_live.SearchMode.rooms,
+                      icon: const Icon(Icons.live_tv_rounded, size: 17),
+                      label: Text(i18n('search_mode_rooms')),
                     ),
-                    const SizedBox(width: 8),
-                    PopupMenuButton<LiveSearchSortMode>(
-                      key: const ValueKey('search-sort-selector'),
-                      tooltip: _sortLabel(controller.sortMode.v),
-                      initialValue: controller.sortMode.v,
-                      onSelected: controller.setSortMode,
-                      itemBuilder: (context) => [
-                        for (final mode in LiveSearchSortMode.values)
-                          PopupMenuItem(value: mode, child: Text(_sortLabel(mode))),
-                      ],
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minWidth: kMinInteractiveDimension,
-                          minHeight: kMinInteractiveDimension,
-                        ),
-                        child: Chip(
-                          avatar: const Icon(Icons.sort_rounded, size: 17),
-                          label: Text(_sortLabel(controller.sortMode.v)),
-                        ),
-                      ),
+                    ButtonSegment(
+                      value: pure_live.SearchMode.anchors,
+                      icon: const Icon(Icons.person_search_rounded, size: 17),
+                      label: Text(i18n('search_mode_anchors')),
                     ),
-                    if (controller.canOpenWebSearch) ...[
-                      const SizedBox(width: 8),
-                      ActionChip(
-                        avatar: const Icon(Icons.open_in_browser_rounded, size: 17),
-                        label: Text(i18n('continue_web_search')),
-                        onPressed: controller.openWebSearch,
-                      ),
-                    ],
                   ],
+                  selected: {controller.searchMode.v},
+                  onSelectionChanged: (selection) => controller.setSearchMode(selection.first),
                 ),
-              ),
-              const SizedBox(height: 6),
+                const SizedBox(height: 6),
+              ],
+              if (controller.searchMode.v == pure_live.SearchMode.rooms || controller.canOpenWebSearch) ...[
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const PureLiveBoundedScrollPhysics(),
+                  clipBehavior: Clip.hardEdge,
+                  child: Row(
+                    children: [
+                      if (controller.searchMode.v == pure_live.SearchMode.rooms) ...[
+                        FilterChip(
+                          avatar: const Icon(Icons.offline_bolt_rounded, size: 17),
+                          label: Text(i18n('search_include_offline')),
+                          selected: controller.includeOffline.v,
+                          onSelected: controller.setIncludeOffline,
+                        ),
+                        const SizedBox(width: 8),
+                        PopupMenuButton<LiveSearchSortMode>(
+                          key: const ValueKey('search-sort-selector'),
+                          tooltip: _sortLabel(controller.sortMode.v),
+                          initialValue: controller.sortMode.v,
+                          onSelected: controller.setSortMode,
+                          itemBuilder: (context) => [
+                            for (final mode in LiveSearchSortMode.values)
+                              PopupMenuItem(value: mode, child: Text(_sortLabel(mode))),
+                          ],
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: kMinInteractiveDimension,
+                              minHeight: kMinInteractiveDimension,
+                            ),
+                            child: Chip(
+                              avatar: const Icon(Icons.sort_rounded, size: 17),
+                              label: Text(_sortLabel(controller.sortMode.v)),
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (controller.canOpenWebSearch) ...[
+                        const SizedBox(width: 8),
+                        ActionChip(
+                          avatar: const Icon(Icons.open_in_browser_rounded, size: 17),
+                          label: Text(i18n('continue_web_search')),
+                          onPressed: controller.openWebSearch,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 6),
+              ],
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(Icons.info_outline_rounded, size: 16, color: theme.colorScheme.primary),
                   const SizedBox(width: 6),
-                  Expanded(child: _CapabilityNotice(text: controller.capabilityText)),
+                  Expanded(
+                    child: _CapabilityNotice(
+                      text: controller.searchMode.v == pure_live.SearchMode.anchors
+                          ? i18n('search_anchor_capability')
+                          : controller.capabilityText,
+                    ),
+                  ),
                 ],
               ),
             ],
